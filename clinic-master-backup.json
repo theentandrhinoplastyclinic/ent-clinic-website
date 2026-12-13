@@ -1,7 +1,7 @@
 {
   "backupVersion": 1,
-  "clinic": "The ENT & Rhinoplasty Clinic, Pokhara",
-  "exportedAt": "2026-12-12T00:00:00.000Z",
+  "clinic": "Dr Bikash Gurung ENT & Rhinoplasty Clinic",
+  "exportedAt": "2026-12-13T18:42:00.797Z",
   "config": {
     "servicesOrderVersion": 2,
     "heroTitle": "Advanced ENT Care. Surgical Excellence.",
@@ -13,7 +13,7 @@
       "First to start major head and neck surgeries in Pokhara"
     ],
     "subspecialtiesLine": "Rhinoplasty · Endoscopic Ear & Nose Surgery · Head & Neck Surgery",
-    "doctorPhotoUrl": null,
+    "doctorPhotoUrl": "/assets/doctor-portrait.webp",
     "aboutIntro": "Assistant Professor Dr Bikash Gurung has led The ENT & Rhinoplasty Clinic at Padmashree Hospital in Pokhara since 2022, providing specialist ENT consultation, primary and revision rhinoplasty, endoscopic ear and sinus surgery, and comprehensive head and neck care for adult and paediatric patients.",
     "qualifications": [
       "MBBS",
@@ -21,15 +21,16 @@
       "MRCS (ENT), Royal College of Surgeons of England"
     ],
     "experience": [
-      "Consultant ENT and Head & Neck Surgeon with clinical experience in Nepal",
-      "ENT observership experience in the UK",
-      "Maxillofacial and Head & Neck Surgery observership experience in the UK"
+      "Assistant Professor at Pokhara Academy of Health Sciences",
+      "Consultant ENT and Head & Neck Surgeon at Padmashree Hospital & Allied Sciences",
+      "ENT observership, EKHUFT, UK (2024)",
+      "Maxillofacial and Head & Neck Surgery observership, EKHUFT, UK(2025)"
     ],
     "services": [
       {
         "id": "rhinoplasty",
         "title": "Rhinoplasty",
-        "summary": "Primary and revision rhinoplasty, functional septorhinoplasty, crooked or post-traumatic nasal correction, and structural airway reconstruction.",
+        "summary": "#Primary Rhinoplasty-nose reshaping #Revision Rhinoplasty–to improve previous result\n#Septorhinoplasty–Nasal and septal correction\n#Tip Plasty–Tip refinement\n#Hump reduction\n#Corrective rhinoplasty-Crooked or Post-traumatic nose\n#Augmentation rhinoplasty for saddle/depressed nose\n#Ethnic Rhinoplasty",
         "highlights": [
           "Primary & revision rhinoplasty",
           "Septorhinoplasty",
@@ -40,11 +41,11 @@
       {
         "id": "head-neck",
         "title": "Head & Neck",
-        "summary": "Surgical care for thyroid disorders, parotid and salivary gland conditions, and head and neck tumours.",
+        "summary": "#Surgery for thyroid diseases & cancer #Surgery for salivary gland (parotid, submandibular)conditions & cancer\n#Head and neck cancer surgery with neck dissection\n#Tonsillectomy and adenoidectomy #Surgical management of obstructive sleep apnea(snoring)\n#Neck lumps(lymph nodes,cysts, lymphangioma,etc) surgery",
         "highlights": [
           "Thyroid disorders & surgery",
           "Parotid & salivary glands",
-          "Head & neck tumours"
+          "Head & neck tumors and cancers"
         ],
         "artworkId": "neck"
       },
@@ -62,11 +63,11 @@
       {
         "id": "ear-hearing",
         "title": "Ear & Hearing",
-        "summary": "Ear endoscopy, hearing evaluation, eardrum repair, and middle-ear & mastoid surgery.",
+        "summary": "#Myringoplasty-Surgical repair of ear drum perforation\n#Tympanoplasty-Reconstruction of the eardrum and middle ear \n#Ossiculoplasty-Reconstruction of ear ossicles /ear bones\n#Mastoidectomy-Surgery for diseases involving the mastoid bone #Stapedotomy-Surgery for otosclerosis #Grommet insertion-Ventilation tube insertion for middle ear\n#Cholesteatoma surgery",
         "highlights": [
           "Ear examination & endoscopy",
           "Hearing assessment",
-          "Eardrum & mastoid surgery"
+          "Eardrum, middle ear & mastoid surgery"
         ],
         "artworkId": "ear"
       },
@@ -84,7 +85,7 @@
       {
         "id": "nose-sinus",
         "title": "Nose & Sinus",
-        "summary": "Targeted care for allergic rhinitis, sinusitis, nasal obstruction, and endoscopic sinus surgery.",
+        "summary": "#Rhinoplasty-to change shape or size of nose\n#Septoplasty-to correct deviated nasal septum\n#FESS-Endoscopic surgery for sinus diseases/polyps #DCR-Surgery to treat nasolacrimal duct obstruction #Septal perforation repair #Endoscopic surgery for major nose bleeding\n#nosal bone fracture reduction",
         "highlights": [
           "Allergic rhinitis & sinusitis",
           "Nasal obstruction",
@@ -102,13 +103,43 @@
           "Tonsil conditions"
         ],
         "artworkId": "throat"
+      },
+      {
+        "id": "ent-medical-management-1797011638683",
+        "title": "ENT Medical management",
+        "summary": "#EarInfections #HearingLoss #Tinnitus #EarDischarge #ENT admission #hearing assessment #EarWax #NasalAllergy #Sinusitis #NoseBleed #Tonsillitis #Adenoids #VoiceDisorders #Vertigo #PaediatricENT #Snoring #SleepApnoea #NeckLumps #ThyroidDisorders #SalivaryGlandDisorders #Nasopharyngolaryngoscopy(NPL)",
+        "highlights": [],
+        "artworkId": "general-ent"
+      },
+      {
+        "id": "endoscopic-scarless-ent-surgery-1797012028984",
+        "title": "Endoscopic scarless ENT surgery",
+        "summary": "#Major Ear Surgeries and Laryngeal Procedures #Skull Base Surgery #CSF Leak Repair #Choanal Atresia Repair #Adenoidectomy #Nasopharyngeal Mass Excision #Sinus Surgery (FESS) #Nasal Polyp Removal #Septoplasty #Turbinate Reduction #DCR #Major Surgery of nasal masses(cancer, papilloma, angiofibroma)",
+        "highlights": [],
+        "artworkId": "endoscope"
       }
     ],
     "gallerySections": [
-      { "id": "rhinoplasty", "label": "Rhinoplasty", "builtIn": true },
-      { "id": "surgical-cases", "label": "Surgical cases", "builtIn": true },
-      { "id": "opd-photos", "label": "OPD Photos", "builtIn": false },
-      { "id": "videos", "label": "Videos", "builtIn": true }
+      {
+        "id": "rhinoplasty",
+        "label": "Rhinoplasty",
+        "builtIn": true
+      },
+      {
+        "id": "surgical-cases",
+        "label": "Surgical cases",
+        "builtIn": true
+      },
+      {
+        "id": "opd-photos",
+        "label": "OPD Photos",
+        "builtIn": false
+      },
+      {
+        "id": "videos",
+        "label": "Videos",
+        "builtIn": true
+      }
     ],
     "gallery": [
       {
@@ -161,18 +192,32 @@
     ],
     "announcements": [],
     "contact": {
-      "clinicName": "The ENT & Rhinoplasty Clinic",
+      "clinicName": "Dr Bikash Gurung ENT & Rhinoplasty Clinic",
       "address": "Padmashree Hospital, New Road, Pokhara, Nepal",
       "opdHours": "Contact hospital reception for current OPD consultation schedule",
       "phoneDisplay": "061-590162",
       "phoneHref": "tel:+97761590162",
       "secondaryPhoneDisplay": "061-590163",
       "secondaryPhoneHref": "tel:+97761590163",
-      "whatsappNumber": "",
+      "whatsappNumber": "+9779828072200",
       "email": "the.ent.and.rhinoplasty.clinic@gmail.com",
       "googleMapsUrl": "https://maps.app.goo.gl/G7G4zWp294bHd8Pe7",
       "tiktokHandle": "@ent_surgeon_in_pokhara",
       "tiktokUrl": "https://www.tiktok.com/@ent_surgeon_in_pokhara"
-    }
+    },
+    "generalEntIconMigrated": true,
+    "generalEntIconMigratedV2": true,
+    "endoscopeIconMigrated": true,
+    "rhinoplastyGalleryMinimalMigrated": true,
+    "galleryAllMinimalMigrated": true,
+    "opdGallerySectionMigrated": true,
+    "rhinoplastyCopyMigrated": true,
+    "heroTitleRestoredMigrated": true,
+    "editorialHeroV1Migrated": true,
+    "pioneeringHighlightMigrated": true,
+    "doctorPhotoBgMatched": true,
+    "aboutSince2022Migrated": true,
+    "aboutAssistantProfMigrated": true,
+    "masterClinicDefaultsV1Migrated": true
   }
 }

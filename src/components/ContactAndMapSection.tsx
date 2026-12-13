@@ -656,10 +656,15 @@ export function ContactAndMapSection({
                   />
                 </APIProvider>
               ) : (
-                <div className="rounded-xl border border-[#DFC388]/20 matte-forest-deep p-6">
-                  <p className="text-sm text-[#C4D0C8]">
-                    View clinic directions on Google Maps.
-                  </p>
+                <div className="w-full h-[360px] sm:h-[400px] rounded-2xl overflow-hidden border border-[#DFC388]/25 matte-forest-deep">
+                  <iframe
+                    title={`${config.contact.clinicName} Map`}
+                    src="https://maps.google.com/maps?q=Dr+Bikash+Gurung+ENT+and+Rhinoplasty+Clinic,+Padmashree+Hospital,+New+Road,+Pokhara,+Nepal&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
                 </div>
               )}
             </div>

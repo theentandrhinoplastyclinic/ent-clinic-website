@@ -67,6 +67,7 @@ export interface ClinicSiteConfig {
   pioneeringHighlightMigrated?: boolean;
   aboutSince2022Migrated?: boolean;
   aboutAssistantProfMigrated?: boolean;
+  masterClinicDefaultsV1Migrated?: boolean;
   doctorPhotoBgMatched?: boolean;
   heroTitle: string;
   surgeonName: string;
@@ -107,6 +108,8 @@ export const GALLERY_TABS: GallerySectionTab[] = [
 
 export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
   servicesOrderVersion: 2,
+  doctorPhotoBgMatched: true,
+  masterClinicDefaultsV1Migrated: true,
   heroTitle: 'Advanced ENT Care. Surgical Excellence.',
   surgeonName: 'Assistant Professor Dr Bikash Gurung',
   surgeonTitle: 'SPECIALIST ENT & HEAD AND NECK SURGEON',
@@ -116,7 +119,7 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
     'First to start major head and neck surgeries in Pokhara',
   ],
   subspecialtiesLine: 'Rhinoplasty · Endoscopic Ear & Nose Surgery · Head & Neck Surgery',
-  doctorPhotoUrl: null,
+  doctorPhotoUrl: '/assets/doctor-portrait.webp',
   aboutIntro:
     'Assistant Professor Dr Bikash Gurung has led The ENT & Rhinoplasty Clinic at Padmashree Hospital in Pokhara since 2022, providing specialist ENT consultation, primary and revision rhinoplasty, endoscopic ear and sinus surgery, and comprehensive head and neck care for adult and paediatric patients.',
   qualifications: [
@@ -125,16 +128,17 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
     'MRCS (ENT), Royal College of Surgeons of England',
   ],
   experience: [
-    'Consultant ENT and Head & Neck Surgeon with clinical experience in Nepal',
-    'ENT observership experience in the UK',
-    'Maxillofacial and Head & Neck Surgery observership experience in the UK',
+    'Assistant Professor at Pokhara Academy of Health Sciences',
+    'Consultant ENT and Head & Neck Surgeon at Padmashree Hospital & Allied Sciences',
+    'ENT observership, EKHUFT, UK (2024)',
+    'Maxillofacial and Head & Neck Surgery observership, EKHUFT, UK(2025)',
   ],
   services: [
     {
       id: 'rhinoplasty',
       title: 'Rhinoplasty',
       summary:
-        'Primary and revision rhinoplasty, functional septorhinoplasty, crooked or post-traumatic nasal correction, and structural airway reconstruction.',
+        '#Primary Rhinoplasty-nose reshaping #Revision Rhinoplasty–to improve previous result\n#Septorhinoplasty–Nasal and septal correction\n#Tip Plasty–Tip refinement\n#Hump reduction\n#Corrective rhinoplasty-Crooked or Post-traumatic nose\n#Augmentation rhinoplasty for saddle/depressed nose\n#Ethnic Rhinoplasty',
       highlights: ['Primary & revision rhinoplasty', 'Septorhinoplasty', 'Functional nasal surgery'],
       artworkId: 'rhinoplasty',
     },
@@ -142,8 +146,12 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
       id: 'head-neck',
       title: 'Head & Neck',
       summary:
-        'Surgical care for thyroid disorders, parotid and salivary gland conditions, and head and neck tumours.',
-      highlights: ['Thyroid disorders & surgery', 'Parotid & salivary glands', 'Head & neck tumours'],
+        '#Surgery for thyroid diseases & cancer #Surgery for salivary gland (parotid, submandibular)conditions & cancer\n#Head and neck cancer surgery with neck dissection\n#Tonsillectomy and adenoidectomy #Surgical management of obstructive sleep apnea(snoring)\n#Neck lumps(lymph nodes,cysts, lymphangioma,etc) surgery',
+      highlights: [
+        'Thyroid disorders & surgery',
+        'Parotid & salivary glands',
+        'Head & neck tumors and cancers',
+      ],
       artworkId: 'neck',
     },
     {
@@ -162,8 +170,12 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
       id: 'ear-hearing',
       title: 'Ear & Hearing',
       summary:
-        'Ear endoscopy, hearing evaluation, eardrum repair, and middle-ear & mastoid surgery.',
-      highlights: ['Ear examination & endoscopy', 'Hearing assessment', 'Eardrum & mastoid surgery'],
+        '#Myringoplasty-Surgical repair of ear drum perforation\n#Tympanoplasty-Reconstruction of the eardrum and middle ear \n#Ossiculoplasty-Reconstruction of ear ossicles /ear bones\n#Mastoidectomy-Surgery for diseases involving the mastoid bone #Stapedotomy-Surgery for otosclerosis #Grommet insertion-Ventilation tube insertion for middle ear\n#Cholesteatoma surgery',
+      highlights: [
+        'Ear examination & endoscopy',
+        'Hearing assessment',
+        'Eardrum, middle ear & mastoid surgery',
+      ],
       artworkId: 'ear',
     },
     {
@@ -178,7 +190,7 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
       id: 'nose-sinus',
       title: 'Nose & Sinus',
       summary:
-        'Targeted care for allergic rhinitis, sinusitis, nasal obstruction, and endoscopic sinus surgery.',
+        '#Rhinoplasty-to change shape or size of nose\n#Septoplasty-to correct deviated nasal septum\n#FESS-Endoscopic surgery for sinus diseases/polyps #DCR-Surgery to treat nasolacrimal duct obstruction #Septal perforation repair #Endoscopic surgery for major nose bleeding\n#nosal bone fracture reduction',
       highlights: ['Allergic rhinitis & sinusitis', 'Nasal obstruction', 'Endoscopic sinus surgery'],
       artworkId: 'sinus',
     },
@@ -189,6 +201,22 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
         'Endoscopic evaluation and specialist management of throat, tonsil, swallowing, and voice conditions.',
       highlights: ['Laryngeal & throat assessment', 'Voice & airway evaluation', 'Tonsil conditions'],
       artworkId: 'throat',
+    },
+    {
+      id: 'ent-medical-management-1797011638683',
+      title: 'ENT Medical management',
+      summary:
+        '#EarInfections #HearingLoss #Tinnitus #EarDischarge #ENT admission #hearing assessment #EarWax #NasalAllergy #Sinusitis #NoseBleed #Tonsillitis #Adenoids #VoiceDisorders #Vertigo #PaediatricENT #Snoring #SleepApnoea #NeckLumps #ThyroidDisorders #SalivaryGlandDisorders #Nasopharyngolaryngoscopy(NPL)',
+      highlights: [],
+      artworkId: 'general-ent',
+    },
+    {
+      id: 'endoscopic-scarless-ent-surgery-1797012028984',
+      title: 'Endoscopic scarless ENT surgery',
+      summary:
+        '#Major Ear Surgeries and Laryngeal Procedures #Skull Base Surgery #CSF Leak Repair #Choanal Atresia Repair #Adenoidectomy #Nasopharyngeal Mass Excision #Sinus Surgery (FESS) #Nasal Polyp Removal #Septoplasty #Turbinate Reduction #DCR #Major Surgery of nasal masses(cancer, papilloma, angiofibroma)',
+      highlights: [],
+      artworkId: 'endoscope',
     },
   ],
   gallerySections: GALLERY_TABS,
@@ -246,14 +274,14 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
   ],
   announcements: [],
   contact: {
-    clinicName: 'The ENT & Rhinoplasty Clinic',
+    clinicName: 'Dr Bikash Gurung ENT & Rhinoplasty Clinic',
     address: 'Padmashree Hospital, New Road, Pokhara, Nepal',
     opdHours: 'Contact hospital reception for current OPD consultation schedule',
     phoneDisplay: '061-590162',
     phoneHref: 'tel:+97761590162',
     secondaryPhoneDisplay: '061-590163',
     secondaryPhoneHref: 'tel:+97761590163',
-    whatsappNumber: '',
+    whatsappNumber: '+9779828072200',
     email: 'the.ent.and.rhinoplasty.clinic@gmail.com',
     googleMapsUrl: 'https://maps.app.goo.gl/G7G4zWp294bHd8Pe7',
     tiktokHandle: '@ent_surgeon_in_pokhara',
@@ -263,6 +291,23 @@ export const DEFAULT_CLINIC_CONFIG: ClinicSiteConfig = {
 
 const STORAGE_KEY = 'ent_rhinoplasty_pokhara_config_v2';
 
+const LEGACY_DEFAULT_EXPERIENCE = [
+  'Consultant ENT and Head & Neck Surgeon with clinical experience in Nepal',
+  'ENT observership experience in the UK',
+  'Maxillofacial and Head & Neck Surgery observership experience in the UK',
+];
+
+const LEGACY_DEFAULT_SERVICE_SUMMARIES = new Set([
+  'Primary and revision rhinoplasty, functional septorhinoplasty, crooked or post-traumatic nasal correction, and structural airway reconstruction.',
+  'Primary and revision rhinoplasty, septorhinoplasty, and functional reconstructive nasal surgery.',
+  'Surgical care for thyroid disorders, parotid and salivary gland conditions, and head and neck tumours.',
+  'Reconstructive and aesthetic ear surgery including prominent ear correction, ear lobe repair, and congenital ear deformity care.',
+  'Ear endoscopy, hearing evaluation, eardrum repair, and middle-ear & mastoid surgery.',
+  'Dedicated care for childhood tonsil and adenoid problems, ear disorders, and breathing issues.',
+  'Targeted care for allergic rhinitis, sinusitis, nasal obstruction, and endoscopic sinus surgery.',
+  'Endoscopic evaluation and specialist management of throat, tonsil, swallowing, and voice conditions.',
+]);
+
 export function loadClinicConfig(): ClinicSiteConfig {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -271,6 +316,10 @@ export function loadClinicConfig(): ClinicSiteConfig {
     return {
       ...DEFAULT_CLINIC_CONFIG,
       ...parsed,
+      doctorPhotoUrl: parsed.doctorPhotoUrl || DEFAULT_CLINIC_CONFIG.doctorPhotoUrl,
+      doctorPhotoBgMatched: parsed.doctorPhotoUrl
+        ? parsed.doctorPhotoBgMatched ?? true
+        : true,
       heroTitle:
         !parsed.editorialHeroV1Migrated &&
         (!parsed.heroTitle ||
@@ -306,6 +355,19 @@ export function loadClinicConfig(): ClinicSiteConfig {
         !parsed.surgeonName || parsed.surgeonName === 'Dr Bikash Gurung'
           ? DEFAULT_CLINIC_CONFIG.surgeonName
           : parsed.surgeonName,
+      experience: (() => {
+        if (!Array.isArray(parsed.experience) || parsed.experience.length === 0) {
+          return DEFAULT_CLINIC_CONFIG.experience;
+        }
+        if (
+          !parsed.masterClinicDefaultsV1Migrated &&
+          parsed.experience.length === LEGACY_DEFAULT_EXPERIENCE.length &&
+          parsed.experience.every((item, idx) => item === LEGACY_DEFAULT_EXPERIENCE[idx])
+        ) {
+          return DEFAULT_CLINIC_CONFIG.experience;
+        }
+        return parsed.experience;
+      })(),
       pioneeringStatements: (() => {
         const defaultOld = [
           'First to start rhinoplasty in Pokhara',
@@ -327,9 +389,26 @@ export function loadClinicConfig(): ClinicSiteConfig {
       contact: {
         ...DEFAULT_CLINIC_CONFIG.contact,
         ...(parsed.contact ?? {}),
+        clinicName:
+          !parsed.masterClinicDefaultsV1Migrated &&
+          (!parsed.contact?.clinicName ||
+            parsed.contact.clinicName === 'The ENT & Rhinoplasty Clinic')
+            ? DEFAULT_CLINIC_CONFIG.contact.clinicName
+            : parsed.contact?.clinicName || DEFAULT_CLINIC_CONFIG.contact.clinicName,
+        whatsappNumber:
+          !parsed.masterClinicDefaultsV1Migrated && !parsed.contact?.whatsappNumber
+            ? DEFAULT_CLINIC_CONFIG.contact.whatsappNumber
+            : parsed.contact?.whatsappNumber ?? DEFAULT_CLINIC_CONFIG.contact.whatsappNumber,
       },
       services: (() => {
         if (!Array.isArray(parsed.services) || parsed.services.length === 0) {
+          return DEFAULT_CLINIC_CONFIG.services;
+        }
+        if (
+          !parsed.masterClinicDefaultsV1Migrated &&
+          parsed.services.length <= 7 &&
+          parsed.services.every((s) => LEGACY_DEFAULT_SERVICE_SUMMARIES.has(s.summary))
+        ) {
           return DEFAULT_CLINIC_CONFIG.services;
         }
         const ordered =
@@ -385,6 +464,7 @@ export function loadClinicConfig(): ClinicSiteConfig {
       pioneeringHighlightMigrated: true,
       aboutSince2022Migrated: true,
       aboutAssistantProfMigrated: true,
+      masterClinicDefaultsV1Migrated: true,
       gallerySections: (() => {
         if (!Array.isArray(parsed.gallerySections) || parsed.gallerySections.length === 0) {
           return DEFAULT_CLINIC_CONFIG.gallerySections;
@@ -523,6 +603,8 @@ export function parseClinicMasterBackup(rawJson: string): ClinicSiteConfig {
   return {
     ...DEFAULT_CLINIC_CONFIG,
     ...candidate,
+    doctorPhotoUrl: candidate.doctorPhotoUrl || DEFAULT_CLINIC_CONFIG.doctorPhotoUrl,
+    masterClinicDefaultsV1Migrated: true,
     contact: {
       ...DEFAULT_CLINIC_CONFIG.contact,
       ...candidate.contact,
