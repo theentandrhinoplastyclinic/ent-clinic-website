@@ -1,22 +1,27 @@
-# Deploying to Cloudflare (Workers & Pages)
+# Deploying to Cloudflare Pages (`drbikashgurung.pages.dev`)
 
-This project uses standard **npm** (`package-lock.json`) and **Node 22** (`.node-version`) so Cloudflare builds cleanly without Bun version conflicts.
+This project is pre-configured for **Cloudflare Pages** (`wrangler.jsonc` with `pages_build_output_dir: "./dist"`, `200.html` SPA fallback, `_headers`, `.node-version`, and `package-lock.json`).
 
-## 1. Option A — Cloudflare Workers / Git Import (Default in Cloudflare Dashboard)
-- **Build command**: `npm run build`
-- **Deploy command**: `npx wrangler deploy` (uses `wrangler.jsonc` -> `./dist`)
+## Option 1 — Direct Upload (Fastest to `pages.dev`)
+1. Run `npm ci && npm run build` (or download the pre-built `dist` folder).
+2. In **Cloudflare Dashboard -> Workers & Pages -> Create -> Pages -> Direct Upload**:
+   - Project name: `drbikashgurung` (gives `drbikashgurung.pages.dev`)
+   - Upload the `dist` folder.
 
-## 2. Option B — Cloudflare Pages (Classic Pages or Direct Upload)
-- **Framework preset**: `Vite` (or `None`)
-- **Build command**: `npm run build`
-- **Build output directory**: `dist`
-- For **Direct Upload**, run `npm ci && npm run build` locally and upload the generated `dist` folder.
+## Option 2 — Connect GitHub to Cloudflare Pages
+1. In **Cloudflare Dashboard -> Workers & Pages -> Create -> Pages -> Connect to Git** (make sure you choose **Pages**, not Workers):
+   - **Framework preset**: `Vite`
+   - **Build command**: `npm run build`
+   - **Build output directory**: `dist`
 
-## 3. Google Maps Environment Variable (Optional)
-In **Cloudflare Dashboard -> Settings -> Variables and Secrets / Environment variables**:
+## Option 3 — Wrangler CLI
+- Run `npm run build && npx wrangler pages deploy dist --project-name=drbikashgurung`
+
+## Google Maps Environment Variable (Optional)
+In **Pages project -> Settings -> Environment variables**:
 - Add `VITE_GOOGLE_MAPS_API_KEY` with your Google Maps API key (Maps JavaScript API + Places API enabled).
-- In Google Cloud Console, restrict that API key by HTTP referrer to `https://yourdomain.com/*`, `https://*.pages.dev/*`, and `https://*.workers.dev/*`.
+- In Google Cloud Console, restrict the key by HTTP referrer to `https://drbikashgurung.pages.dev/*` and your custom domain.
 
-## 4. Master Backup File (`clinic-master-backup.json`)
-- A baseline master backup is saved at `/clinic-master-backup.json`.
-- Inside **Admin Dashboard**, click **Export Backup** to download a complete `.json` backup of all your custom edits (portrait photo, gallery photos, videos, services, and WhatsApp/SMS contact settings), and **Restore Backup** to reload it anytime.
+## Master Backup File (`clinic-master-backup.json`)
+- Baseline master backup: `/clinic-master-backup.json`.
+- Use **Export Backup** and **Restore Backup** in the website's **Admin Dashboard** anytime to save or reload your uploaded portrait photo, gallery cases, videos, and contact settings.
