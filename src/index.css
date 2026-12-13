@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-forest: #142A1E;
+  --color-forest-deep: #0F2117;
+  --color-forest-mid: #193425;
+  --color-forest-card: #1D3B2A;
+  --color-ivory: #F5F1E8;
+  --color-sage-ivory: #CFD8D2;
+  --color-gold: #DFC388;
+  --color-gold-deep: #B69149;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #F5F1E8;
+    background-color: #142A1E;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .matte-forest {
+    background-color: #142A1E;
+    background-image:
+      radial-gradient(at 18% 8%, rgba(40, 78, 56, 0.36) 0%, transparent 58%),
+      radial-gradient(at 88% 92%, rgba(10, 23, 16, 0.5) 0%, transparent 62%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .matte-forest-deep {
+    background-color: #0F2117;
+    background-image:
+      radial-gradient(at 20% 10%, rgba(30, 61, 44, 0.32) 0%, transparent 55%),
+      radial-gradient(at 85% 90%, rgba(7, 16, 11, 0.55) 0%, transparent 65%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .matte-forest-mid {
+    background-color: #183224;
+    background-image:
+      radial-gradient(at 15% 15%, rgba(44, 84, 61, 0.35) 0%, transparent 55%),
+      radial-gradient(at 85% 85%, rgba(13, 28, 20, 0.45) 0%, transparent 60%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  }
+
+  .matte-forest-card {
+    background-color: #1D3A2A;
+    background-image:
+      radial-gradient(at 20% 0%, rgba(50, 92, 68, 0.25) 0%, transparent 60%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  }
+
+  .matte-forest-input {
+    background-color: #102319;
+  }
+
+  .matte-blue {
+    background-color: #132436;
+    background-image:
+      radial-gradient(at 18% 10%, rgba(36, 65, 96, 0.36) 0%, transparent 58%),
+      radial-gradient(at 86% 90%, rgba(9, 19, 30, 0.52) 0%, transparent 62%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .matte-blue-deep {
+    background-color: #0E1B2A;
+    background-image:
+      radial-gradient(at 20% 10%, rgba(28, 52, 78, 0.32) 0%, transparent 55%),
+      radial-gradient(at 85% 90%, rgba(7, 14, 22, 0.56) 0%, transparent 65%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  }
+
+  .matte-blue-card {
+    background-color: #192E44;
+    background-image:
+      radial-gradient(at 20% 0%, rgba(42, 74, 108, 0.28) 0%, transparent 60%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  }
+
+  .matte-blue-input {
+    background-color: #0E1B29;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

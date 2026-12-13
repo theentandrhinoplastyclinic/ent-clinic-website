@@ -1,0 +1,8 @@
+{
+  "name": "The ENT & Rhinoplasty Clinic, Pokhara",
+  "description": "Specialist ENT, Head & Neck Surgery, and Rhinoplasty medical practice in Pokhara, Nepal, led by Dr Bikash Gurung, MS ENT-HNS, MRCS (ENT), UK.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

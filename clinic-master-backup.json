@@ -1,0 +1,178 @@
+{
+  "backupVersion": 1,
+  "clinic": "The ENT & Rhinoplasty Clinic, Pokhara",
+  "exportedAt": "2026-12-12T00:00:00.000Z",
+  "config": {
+    "servicesOrderVersion": 2,
+    "heroTitle": "Advanced ENT Care. Surgical Excellence.",
+    "surgeonName": "Assistant Professor Dr Bikash Gurung",
+    "surgeonTitle": "SPECIALIST ENT & HEAD AND NECK SURGEON",
+    "pioneeringStatements": [
+      "First to start Rhinoplasty in Pokhara",
+      "First to start Endoscopic ear and nose major surgeries in Pokhara",
+      "First to start major head and neck surgeries in Pokhara"
+    ],
+    "subspecialtiesLine": "Rhinoplasty · Endoscopic Ear & Nose Surgery · Head & Neck Surgery",
+    "doctorPhotoUrl": null,
+    "aboutIntro": "Assistant Professor Dr Bikash Gurung has led The ENT & Rhinoplasty Clinic at Padmashree Hospital in Pokhara since 2022, providing specialist ENT consultation, primary and revision rhinoplasty, endoscopic ear and sinus surgery, and comprehensive head and neck care for adult and paediatric patients.",
+    "qualifications": [
+      "MBBS",
+      "MS Otorhinolaryngology – Head and Neck Surgery",
+      "MRCS (ENT), Royal College of Surgeons of England"
+    ],
+    "experience": [
+      "Consultant ENT and Head & Neck Surgeon with clinical experience in Nepal",
+      "ENT observership experience in the UK",
+      "Maxillofacial and Head & Neck Surgery observership experience in the UK"
+    ],
+    "services": [
+      {
+        "id": "rhinoplasty",
+        "title": "Rhinoplasty",
+        "summary": "Primary and revision rhinoplasty, functional septorhinoplasty, crooked or post-traumatic nasal correction, and structural airway reconstruction.",
+        "highlights": [
+          "Primary & revision rhinoplasty",
+          "Septorhinoplasty",
+          "Functional nasal surgery"
+        ],
+        "artworkId": "rhinoplasty"
+      },
+      {
+        "id": "head-neck",
+        "title": "Head & Neck",
+        "summary": "Surgical care for thyroid disorders, parotid and salivary gland conditions, and head and neck tumours.",
+        "highlights": [
+          "Thyroid disorders & surgery",
+          "Parotid & salivary glands",
+          "Head & neck tumours"
+        ],
+        "artworkId": "neck"
+      },
+      {
+        "id": "otoplasty-pinnaplasty",
+        "title": "Otoplasty / Pinnaplasty",
+        "summary": "Reconstructive and aesthetic ear surgery including prominent ear correction, ear lobe repair, and congenital ear deformity care.",
+        "highlights": [
+          "Correction of prominent ears",
+          "Ear lobe repair",
+          "Congenital ear deformity assessment +/- repair"
+        ],
+        "artworkId": "otoplasty"
+      },
+      {
+        "id": "ear-hearing",
+        "title": "Ear & Hearing",
+        "summary": "Ear endoscopy, hearing evaluation, eardrum repair, and middle-ear & mastoid surgery.",
+        "highlights": [
+          "Ear examination & endoscopy",
+          "Hearing assessment",
+          "Eardrum & mastoid surgery"
+        ],
+        "artworkId": "ear"
+      },
+      {
+        "id": "paediatric-ent",
+        "title": "Paediatric ENT",
+        "summary": "Dedicated care for childhood tonsil and adenoid problems, ear disorders, and breathing issues.",
+        "highlights": [
+          "Tonsil & adenoid care",
+          "Paediatric ear disorders",
+          "Airway & breathing care"
+        ],
+        "artworkId": "paediatric"
+      },
+      {
+        "id": "nose-sinus",
+        "title": "Nose & Sinus",
+        "summary": "Targeted care for allergic rhinitis, sinusitis, nasal obstruction, and endoscopic sinus surgery.",
+        "highlights": [
+          "Allergic rhinitis & sinusitis",
+          "Nasal obstruction",
+          "Endoscopic sinus surgery"
+        ],
+        "artworkId": "sinus"
+      },
+      {
+        "id": "throat-voice",
+        "title": "Throat & Voice",
+        "summary": "Endoscopic evaluation and specialist management of throat, tonsil, swallowing, and voice conditions.",
+        "highlights": [
+          "Laryngeal & throat assessment",
+          "Voice & airway evaluation",
+          "Tonsil conditions"
+        ],
+        "artworkId": "throat"
+      }
+    ],
+    "gallerySections": [
+      { "id": "rhinoplasty", "label": "Rhinoplasty", "builtIn": true },
+      { "id": "surgical-cases", "label": "Surgical cases", "builtIn": true },
+      { "id": "opd-photos", "label": "OPD Photos", "builtIn": false },
+      { "id": "videos", "label": "Videos", "builtIn": true }
+    ],
+    "gallery": [
+      {
+        "id": "gal-rhinoplasty-1",
+        "tab": "rhinoplasty",
+        "tabLabel": "Rhinoplasty",
+        "title": "Rhinoplasty",
+        "caption": "",
+        "kind": "editorial-plate",
+        "artworkId": "rhinoplasty"
+      },
+      {
+        "id": "gal-surgical-1",
+        "tab": "surgical-cases",
+        "tabLabel": "Surgical cases",
+        "title": "Surgical cases",
+        "caption": "",
+        "kind": "editorial-plate",
+        "artworkId": "ent"
+      },
+      {
+        "id": "gal-videos-1",
+        "tab": "videos",
+        "tabLabel": "Videos",
+        "title": "Videos",
+        "caption": "",
+        "kind": "editorial-plate",
+        "artworkId": "clinical"
+      }
+    ],
+    "educationVideos": [
+      {
+        "id": "edu-1",
+        "topicArea": "Rhinoplasty",
+        "title": "Understanding Functional & Aesthetic Septorhinoplasty",
+        "summary": "How nasal airway function and balanced structural contour are evaluated together before surgery."
+      },
+      {
+        "id": "edu-2",
+        "topicArea": "Nose & Sinus",
+        "title": "Allergic Rhinitis, Sinusitis & Endoscopic Assessment",
+        "summary": "When persistent nasal blockage or sinus pressure benefits from endoscopic examination."
+      },
+      {
+        "id": "edu-3",
+        "topicArea": "Ear & Paediatric ENT",
+        "title": "Ear Care, Tonsils & Childhood Breathing Awareness",
+        "summary": "Practical guidance for patients and parents on ear protection, hearing checks, and airway symptoms."
+      }
+    ],
+    "announcements": [],
+    "contact": {
+      "clinicName": "The ENT & Rhinoplasty Clinic",
+      "address": "Padmashree Hospital, New Road, Pokhara, Nepal",
+      "opdHours": "Contact hospital reception for current OPD consultation schedule",
+      "phoneDisplay": "061-590162",
+      "phoneHref": "tel:+97761590162",
+      "secondaryPhoneDisplay": "061-590163",
+      "secondaryPhoneHref": "tel:+97761590163",
+      "whatsappNumber": "",
+      "email": "the.ent.and.rhinoplasty.clinic@gmail.com",
+      "googleMapsUrl": "https://maps.app.goo.gl/G7G4zWp294bHd8Pe7",
+      "tiktokHandle": "@ent_surgeon_in_pokhara",
+      "tiktokUrl": "https://www.tiktok.com/@ent_surgeon_in_pokhara"
+    }
+  }
+}
