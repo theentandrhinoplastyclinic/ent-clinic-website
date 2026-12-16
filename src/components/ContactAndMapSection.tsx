@@ -64,10 +64,12 @@ function ClinicMapInner({
   config,
   placeData,
   onPlaceLoaded,
+  onMapFailed,
 }: {
   config: ClinicSiteConfig;
   placeData: LivePlaceData | null;
   onPlaceLoaded: (data: LivePlaceData) => void;
+  onMapFailed?: () => void;
 }) {
   const map = useMap();
   const placesLib = useMapsLibrary('places');
@@ -87,9 +89,9 @@ function ClinicMapInner({
       loadingStatus === APILoadingStatus.AUTH_FAILURE ||
       loadingStatus === APILoadingStatus.FAILED
     ) {
-      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+      onMapFailed?.();
     }
-  }, [loadingStatus]);
+  }, [loadingStatus, onMapFailed]);
 
   useEffect(() => {
     if (!placesLib) return;
@@ -253,6 +255,7 @@ export function ContactAndMapSection({
 }) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [placeData, setPlaceData] = useState<LivePlaceData | null>(null);
+  const [useEmbedFallback, setUseEmbedFallback] = useState(false);
 
   const [patientName, setPatientName] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
@@ -628,7 +631,7 @@ export function ContactAndMapSection({
                 </a>
               </div>
 
-              {apiKey ? (
+              {apiKey && !useEmbedFallback ? (
                 <APIProvider
                   apiKey={apiKey}
                   language="en"
@@ -639,6 +642,7 @@ export function ContactAndMapSection({
                     config={config}
                     placeData={placeData}
                     onPlaceLoaded={setPlaceData}
+                    onMapFailed={() => setUseEmbedFallback(true)}
                   />
                 </APIProvider>
               ) : (
