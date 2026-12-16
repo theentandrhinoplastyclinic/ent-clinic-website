@@ -17,11 +17,11 @@ This project is pre-configured for **Cloudflare Pages** (`wrangler.jsonc` with `
 ## Option 3 — Wrangler CLI
 - Run `npm run build && npx wrangler pages deploy dist --project-name=drbikashgurung`
 
-## Google Maps Environment Variable (Optional)
-In **Pages project -> Settings -> Environment variables**:
-- Add `VITE_GOOGLE_MAPS_API_KEY` with your Google Maps API key (Maps JavaScript API + Places API enabled).
-- In Google Cloud Console, restrict the key by HTTP referrer to `https://drbikashgurung.pages.dev/*` and your custom domain.
+## Google Maps
+- The Contact section includes a built-in embedded Google Map for Padmashree Hospital / Dr Bikash Gurung ENT & Rhinoplasty Clinic that works out of the box on `drbikashgurung.pages.dev` without requiring an API key.
+- Optional: in **Pages project -> Settings -> Environment variables**, you may add `VITE_GOOGLE_MAPS_API_KEY` (Maps JavaScript API + Places API enabled, restricted by HTTP referrer to `https://drbikashgurung.pages.dev/*`).
 
-## Master Backup File (`clinic-master-backup.json`)
-- Baseline master backup: `/clinic-master-backup.json`.
-- Use **Export Backup** and **Restore Backup** in the website's **Admin Dashboard** anytime to save or reload your uploaded portrait photo, gallery cases, videos, and contact settings.
+## Private Owner Admin (`#admin`) & Master Backup
+- Admin Dashboard and photo replacement controls are hidden from public visitors.
+- Open `https://drbikashgurung.pages.dev/#admin` and enter your owner passcode (default: `Bikash@2026`, changeable in the Profile tab). Click **Lock & Exit** when finished.
+- Baseline master backup: `/clinic-master-backup.json`. Use **Export Backup** and **Restore Backup** in the Admin Dashboard to save or reload your configuration.

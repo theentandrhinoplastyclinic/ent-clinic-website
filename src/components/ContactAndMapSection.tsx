@@ -313,12 +313,6 @@ export function ContactAndMapSection({
     setSubmittedRequest(nextRequest);
   };
 
-  const activePhoneHref = placeData?.nationalPhoneNumber
-    ? `tel:${placeData.nationalPhoneNumber.replace(/\s+/g, '')}`
-    : config.contact.phoneHref;
-  const activePhoneDisplay =
-    placeData?.nationalPhoneNumber || config.contact.phoneDisplay;
-
   return (
     <section id="contact" className="py-14 sm:py-20 matte-forest">
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
@@ -350,18 +344,10 @@ export function ContactAndMapSection({
                 </p>
 
                 <div className="flex flex-wrap gap-2.5">
-                  <a
-                    href={activePhoneHref}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                    <span>Call {activePhoneDisplay}</span>
-                  </a>
-
                   {config.contact.secondaryPhoneDisplay && (
                     <a
                       href={config.contact.secondaryPhoneHref}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg matte-blue-deep border border-[#F5F1E8]/20 text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45 transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] transition-colors whitespace-nowrap shrink-0"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       <span>{config.contact.secondaryPhoneDisplay}</span>

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   Download,
+  Lock,
   Plus,
   RotateCcw,
   Trash2,
@@ -18,6 +19,7 @@ import {
   parseClinicMasterBackup,
   serializeClinicMasterBackup,
 } from '../data/clinicData';
+import {sha256Hex} from '../utils/adminAuth';
 import {matchPhotoBackgroundToPage} from '../utils/matchPhotoBackground';
 
 const SERVICE_ICON_OPTIONS: {value: ServiceItem['artworkId']; label: string}[] = [
@@ -46,6 +48,7 @@ interface AdminDashboardProps {
   onUpdate: (next: ClinicSiteConfig) => void;
   onReset: () => void;
   onClose: () => void;
+  onLockSession?: () => void;
 }
 
 type PhotoUploadFormat = 'before-after' | 'single';
@@ -94,9 +97,14 @@ export function AdminDashboard({
   onUpdate,
   onReset,
   onClose,
+  onLockSession,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [newPasscode, setNewPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [passcodeError, setPasscodeError] = useState<string | null>(null);
+  const [savingPasscode, setSavingPasscode] = useState(false);
 
   const doctorPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const galleryPhotoInputRef = useRef<HTMLInputElement | null>(null);
@@ -561,6 +569,16 @@ export function AdminDashboard({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset Defaults</span>
             </button>
+            {onLockSession && (
+              <button
+                type="button"
+                onClick={onLockSession}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/35 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] whitespace-nowrap shrink-0"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock &amp; Exit</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -728,64 +746,140 @@ export function AdminDashboard({
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-2xl matte-forest-card border border-[#DFC388]/20 p-6 flex flex-col justify-between">
-              <div>
-                <h2 className="font-serif text-2xl font-semibold">
-                  Approved Doctor Photograph
-                </h2>
-                <p className="mt-1.5 text-xs text-[#C4D0C8]">
-                  Background is automatically matched to the webpage color on upload.
-                </p>
+            <div className="lg:col-span-5 space-y-6">
+              <div className="rounded-2xl matte-forest-card border border-[#DFC388]/20 p-6 flex flex-col justify-between">
+                <div>
+                  <h2 className="font-serif text-2xl font-semibold">
+                    Approved Doctor Photograph
+                  </h2>
+                  <p className="mt-1.5 text-xs text-[#C4D0C8]">
+                    Background is automatically matched to the webpage color on upload.
+                  </p>
 
-                <div className="mt-5 aspect-[4/5] max-w-xs mx-auto rounded-xl overflow-hidden matte-forest border border-[#DFC388]/20 flex items-center justify-center">
-                  {config.doctorPhotoUrl ? (
-                    <img
-                      src={config.doctorPhotoUrl}
-                      alt="Doctor portrait preview"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top bg-transparent"
-                    />
-                  ) : (
-                    <span className="text-xs text-[#C4D0C8] px-4 text-center">
-                      No custom portrait uploaded yet
-                    </span>
+                  <div className="mt-5 aspect-[4/5] max-w-xs mx-auto rounded-xl overflow-hidden matte-forest border border-[#DFC388]/20 flex items-center justify-center">
+                    {config.doctorPhotoUrl ? (
+                      <img
+                        src={config.doctorPhotoUrl}
+                        alt="Doctor portrait preview"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top bg-transparent"
+                      />
+                    ) : (
+                      <span className="text-xs text-[#C4D0C8] px-4 text-center">
+                        No custom portrait uploaded yet
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <input
+                    ref={doctorPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleDoctorPhotoUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => doctorPhotoInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D]"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Approved Photo</span>
+                  </button>
+                  {config.doctorPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdate({
+                          ...config,
+                          doctorPhotoUrl: null,
+                          doctorPhotoBgMatched: false,
+                        })
+                      }
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
                   )}
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-wrap gap-3">
-                <input
-                  ref={doctorPhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleDoctorPhotoUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => doctorPhotoInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D]"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Approved Photo</span>
-                </button>
-                {config.doctorPhotoUrl && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdate({
-                        ...config,
-                        doctorPhotoUrl: null,
-                        doctorPhotoBgMatched: false,
-                      })
-                    }
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E]"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove</span>
-                  </button>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const nextTrimmed = newPasscode.trim();
+                  if (nextTrimmed.length < 6) {
+                    setPasscodeError('Passcode must be at least 6 characters.');
+                    return;
+                  }
+                  if (nextTrimmed !== confirmPasscode.trim()) {
+                    setPasscodeError('Passcodes do not match.');
+                    return;
+                  }
+                  setPasscodeError(null);
+                  setSavingPasscode(true);
+                  try {
+                    const hash = await sha256Hex(nextTrimmed);
+                    onUpdate({...config, adminPasscodeHash: hash});
+                    setNewPasscode('');
+                    setConfirmPasscode('');
+                    flashSaved('Owner passcode updated. Export a backup to keep it saved.');
+                  } finally {
+                    setSavingPasscode(false);
+                  }
+                }}
+                className="rounded-2xl matte-forest-card border border-[#DFC388]/20 p-6 space-y-3.5"
+              >
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-[#DFC388]" />
+                  <h2 className="font-serif text-xl font-semibold">
+                    Owner Access Passcode
+                  </h2>
+                </div>
+                <p className="text-xs text-[#C4D0C8] leading-relaxed">
+                  Admin controls and photo replacement are hidden from visitors and only accessible via <span className="text-[#DFC388]">#admin</span> with your passcode.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPasscode}
+                    onChange={(e) => {
+                      setNewPasscode(e.target.value);
+                      if (passcodeError) setPasscodeError(null);
+                    }}
+                    placeholder="New passcode (min 6 chars)"
+                    className="w-full px-3.5 py-2 rounded-lg matte-forest-input border border-[#F5F1E8]/20 text-xs text-[#F5F1E8] placeholder:text-[#96A89E]"
+                  />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPasscode}
+                    onChange={(e) => {
+                      setConfirmPasscode(e.target.value);
+                      if (passcodeError) setPasscodeError(null);
+                    }}
+                    placeholder="Confirm new passcode"
+                    className="w-full px-3.5 py-2 rounded-lg matte-forest-input border border-[#F5F1E8]/20 text-xs text-[#F5F1E8] placeholder:text-[#96A89E]"
+                  />
+                </div>
+                {passcodeError && (
+                  <p className="text-xs text-amber-300" role="alert">
+                    {passcodeError}
+                  </p>
                 )}
-              </div>
+                <button
+                  type="submit"
+                  disabled={savingPasscode}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] disabled:opacity-50"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>{savingPasscode ? 'Updating...' : 'Update Passcode'}</span>
+                </button>
+              </form>
             </div>
           </div>
         )}

@@ -16,6 +16,7 @@ import {ClinicCrest} from './ClinicArtwork';
 interface HeaderHeroProps {
   config: ClinicSiteConfig;
   onDoctorPhotoChange: (url: string | null) => void;
+  canEditPhoto?: boolean;
 }
 
 const NAV_LINKS = [
@@ -52,7 +53,11 @@ const OVERVIEW_CARDS = [
   },
 ];
 
-export function HeaderHero({config, onDoctorPhotoChange}: HeaderHeroProps) {
+export function HeaderHero({
+  config,
+  onDoctorPhotoChange,
+  canEditPhoto = false,
+}: HeaderHeroProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [matchingPhoto, setMatchingPhoto] = useState(false);
@@ -194,14 +199,16 @@ export function HeaderHero({config, onDoctorPhotoChange}: HeaderHeroProps) {
             </div>
 
             <div className="w-full max-w-md md:max-w-none mx-auto bg-transparent">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="hidden"
-                aria-label="Upload approved portrait photograph"
-              />
+              {canEditPhoto && (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  aria-label="Upload approved portrait photograph"
+                />
+              )}
 
               {config.doctorPhotoUrl ? (
                 <div className="group relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-transparent border-none">
@@ -211,17 +218,19 @@ export function HeaderHero({config, onDoctorPhotoChange}: HeaderHeroProps) {
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-top bg-transparent border-none"
                   />
-                  <button
-                    type="button"
-                    disabled={matchingPhoto}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142A1E]/90 border border-[#DFC388]/40 text-xs font-medium text-[#F5F1E8] hover:text-white hover:border-[#DFC388] opacity-85 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity whitespace-nowrap shrink-0 disabled:opacity-100"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{matchingPhoto ? 'Matching background...' : 'Replace Photo'}</span>
-                  </button>
+                  {canEditPhoto && (
+                    <button
+                      type="button"
+                      disabled={matchingPhoto}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142A1E]/90 border border-[#DFC388]/40 text-xs font-medium text-[#F5F1E8] hover:text-white hover:border-[#DFC388] opacity-85 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity whitespace-nowrap shrink-0 disabled:opacity-100"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{matchingPhoto ? 'Matching background...' : 'Replace Photo'}</span>
+                    </button>
+                  )}
                 </div>
-              ) : (
+              ) : canEditPhoto ? (
                 <button
                   type="button"
                   disabled={matchingPhoto}
@@ -242,6 +251,16 @@ export function HeaderHero({config, onDoctorPhotoChange}: HeaderHeroProps) {
                     <span>{matchingPhoto ? 'Processing...' : 'Choose Photo'}</span>
                   </span>
                 </button>
+              ) : (
+                <div className="w-full aspect-[3/4] rounded-xl matte-forest-mid border border-[#DFC388]/25 flex flex-col items-center justify-center text-center p-8">
+                  <ClinicCrest className="w-14 h-14" />
+                  <p className="mt-5 font-serif text-xl font-semibold text-[#F5F1E8]">
+                    {config.surgeonName}
+                  </p>
+                  <p className="mt-1.5 text-xs tracking-[0.08em] uppercase text-[#CFD8D2]">
+                    {config.surgeonTitle}
+                  </p>
+                </div>
               )}
             </div>
           </div>

@@ -166,7 +166,7 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
               No {activeSectionLabel} cases added yet
             </p>
             <p className="mt-2 text-sm text-[#C4D0C8]">
-              Consented photographs or videos for this section can be added in the Admin Dashboard under Gallery &amp; Photos.
+              Consented clinical photographs and educational media for this section will be added soon.
             </p>
           </div>
         ) : (

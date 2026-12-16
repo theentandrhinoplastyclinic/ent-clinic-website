@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
-import {Settings} from 'lucide-react';
+import {Lock, Settings} from 'lucide-react';
 import {AdminDashboard} from './components/AdminDashboard';
+import {AdminLockScreen} from './components/AdminLockScreen';
 import {ClinicSections} from './components/ClinicSections';
 import {ContactAndMapSection} from './components/ContactAndMapSection';
 import {GallerySection} from './components/GallerySection';
@@ -11,13 +12,25 @@ import {
   resetClinicConfig,
   saveClinicConfig,
 } from './data/clinicData';
+import {
+  isOwnerSessionUnlocked,
+  lockOwnerSession,
+  unlockOwnerSession,
+} from './utils/adminAuth';
 import {matchPhotoBackgroundToPage} from './utils/matchPhotoBackground';
+
+function isAdminRouteRequested(): boolean {
+  const hash = window.location.hash;
+  if (hash === '#admin' || hash === '#admin-contact') return true;
+  return new URLSearchParams(window.location.search).has('admin');
+}
 
 export default function App() {
   const [config, setConfig] = useState<ClinicSiteConfig>(() => loadClinicConfig());
-  const [adminOpen, setAdminOpen] = useState<boolean>(
-    () => window.location.hash === '#admin' || window.location.hash === '#admin-contact'
+  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() =>
+    isOwnerSessionUnlocked()
   );
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminRouteRequested());
   const [adminInitialTab, setAdminInitialTab] = useState<
     'profile' | 'services' | 'photographs' | 'videos' | 'announcements' | 'contact'
   >(() => (window.location.hash === '#admin-contact' ? 'contact' : 'profile'));
@@ -80,22 +93,50 @@ export default function App() {
     setConfig(fresh);
   };
 
+  const clearAdminUrl = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('admin');
+    if (url.hash === '#admin' || url.hash === '#admin-contact') {
+      url.hash = '#home';
+    }
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const handleCloseAdmin = () => {
+    setAdminOpen(false);
+    clearAdminUrl();
+  };
+
+  const handleLockSession = () => {
+    lockOwnerSession();
+    setOwnerUnlocked(false);
+    setAdminOpen(false);
+    clearAdminUrl();
+  };
+
   if (adminOpen) {
+    if (!ownerUnlocked) {
+      return (
+        <AdminLockScreen
+          clinicName={config.contact.clinicName}
+          configPasscodeHash={config.adminPasscodeHash}
+          onUnlock={() => {
+            unlockOwnerSession();
+            setOwnerUnlocked(true);
+          }}
+          onCancel={handleCloseAdmin}
+        />
+      );
+    }
+
     return (
       <AdminDashboard
         config={config}
         initialTab={adminInitialTab}
         onUpdate={updateConfig}
         onReset={handleResetConfig}
-        onClose={() => {
-          setAdminOpen(false);
-          if (
-            window.location.hash === '#admin' ||
-            window.location.hash === '#admin-contact'
-          ) {
-            window.history.replaceState(null, '', '#home');
-          }
-        }}
+        onClose={handleCloseAdmin}
+        onLockSession={handleLockSession}
       />
     );
   }
@@ -121,6 +162,7 @@ export default function App() {
 
       <HeaderHero
         config={config}
+        canEditPhoto={ownerUnlocked}
         onDoctorPhotoChange={(url) =>
           updateConfig({
             ...config,
@@ -135,15 +177,19 @@ export default function App() {
         <GallerySection config={config} />
         <ContactAndMapSection
           config={config}
-          onConfigureWhatsapp={() => {
-            setAdminInitialTab('contact');
-            setAdminOpen(true);
-          }}
+          onConfigureWhatsapp={
+            ownerUnlocked
+              ? () => {
+                  setAdminInitialTab('contact');
+                  setAdminOpen(true);
+                }
+              : undefined
+          }
         />
       </main>
 
       <footer className="relative matte-blue-deep text-[#F5F1E8] border-t border-[#DFC388]/20">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-16 sm:pb-14 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-14 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <p className="font-serif text-xl font-semibold text-[#F5F1E8]">
               Dr Bikash Gurung ENT &amp; Rhinoplasty Clinic
@@ -172,17 +218,29 @@ export default function App() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setAdminInitialTab('profile');
-            setAdminOpen(true);
-          }}
-          className="absolute bottom-3.5 right-4 sm:right-6 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#DFC388]/25 text-[11px] text-[#DFC388]/90 hover:text-[#DFC388] hover:bg-[#1D3A2A] transition-colors"
-        >
-          <Settings className="w-3 h-3" />
-          <span>Admin Dashboard</span>
-        </button>
+        {ownerUnlocked && (
+          <div className="absolute bottom-3.5 right-4 sm:right-6 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAdminInitialTab('profile');
+                setAdminOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#DFC388]/25 text-[11px] text-[#DFC388]/90 hover:text-[#DFC388] hover:bg-[#1D3A2A] transition-colors"
+            >
+              <Settings className="w-3 h-3" />
+              <span>Admin Dashboard</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLockSession}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#F5F1E8]/20 text-[11px] text-[#D5DDD7] hover:text-white hover:bg-[#1D3A2A] transition-colors"
+            >
+              <Lock className="w-3 h-3" />
+              <span>Lock Owner Mode</span>
+            </button>
+          </div>
+        )}
       </footer>
     </div>
   );

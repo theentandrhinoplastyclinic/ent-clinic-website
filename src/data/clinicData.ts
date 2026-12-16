@@ -69,6 +69,7 @@ export interface ClinicSiteConfig {
   aboutAssistantProfMigrated?: boolean;
   masterClinicDefaultsV1Migrated?: boolean;
   doctorPhotoBgMatched?: boolean;
+  adminPasscodeHash?: string;
   heroTitle: string;
   surgeonName: string;
   surgeonTitle: string;
