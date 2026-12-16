@@ -1,11 +1,14 @@
 import React, {useState} from 'react';
-import {ArrowLeft, Eye, EyeOff, Lock} from 'lucide-react';
+import {signInWithPopup, signOut} from 'firebase/auth';
+import {ArrowLeft, Eye, EyeOff, Globe, Lock} from 'lucide-react';
+import {OWNER_ADMIN_EMAIL, auth, googleProvider} from '../firebase';
+import {isCurrentUserAdmin} from '../services/clinicCloudSync';
 import {verifyAdminPasscode} from '../utils/adminAuth';
 
 interface AdminLockScreenProps {
   clinicName: string;
   configPasscodeHash?: string;
-  onUnlock: () => void;
+  onUnlock: (viaGoogle?: boolean) => void;
   onCancel: () => void;
 }
 
@@ -18,7 +21,42 @@ export function AdminLockScreen({
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setGoogleSigningIn(true);
+    setError(null);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const user = result.user;
+      const allowed = await isCurrentUserAdmin();
+      if (allowed) {
+        onUnlock(true);
+      } else {
+        const signedInEmail = user.email || 'this account';
+        await signOut(auth);
+        setError(
+          `Signed in as ${signedInEmail}. Please use ${OWNER_ADMIN_EMAIL} to publish live updates.`
+        );
+      }
+    } catch (err) {
+      const code = (err as {code?: string})?.code;
+      if (code === 'auth/popup-closed-by-user') {
+        setError('Google sign-in was closed before completion.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          `This domain is not yet allowlisted in Firebase Auth. Add ${window.location.hostname} under Firebase Authentication → Settings → Authorized domains.`
+        );
+      } else {
+        setError(
+          err instanceof Error ? err.message : 'Unable to complete Google sign-in.'
+        );
+      }
+    } finally {
+      setGoogleSigningIn(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +69,7 @@ export function AdminLockScreen({
     try {
       const valid = await verifyAdminPasscode(passcode, configPasscodeHash);
       if (valid) {
-        onUnlock();
+        onUnlock(false);
       } else {
         setError('Incorrect owner passcode.');
       }
@@ -55,9 +93,32 @@ export function AdminLockScreen({
           </div>
         </div>
 
-        <p className="text-sm text-[#D5DDD7] leading-relaxed">
-          Enter your clinic owner passcode to unlock the Admin Dashboard and photo management controls.
-        </p>
+        <div className="space-y-3">
+          <p className="text-sm text-[#D5DDD7] leading-relaxed">
+            Sign in with your clinic Google account (<span className="text-[#DFC388]">{OWNER_ADMIN_EMAIL}</span>) from any phone or computer to upload photos and update the live website for all visitors.
+          </p>
+          <button
+            type="button"
+            disabled={googleSigningIn}
+            onClick={() => void handleGoogleSignIn()}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-bold hover:bg-[#EBD29D] transition-colors disabled:opacity-60"
+          >
+            <Globe className="w-4 h-4" />
+            <span>
+              {googleSigningIn
+                ? 'Signing in with Google...'
+                : 'Sign in with Google (Live Sync)'}
+            </span>
+          </button>
+        </div>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-[#F5F1E8]/15" />
+          <span className="px-3 text-[11px] uppercase tracking-[0.08em] text-[#96A89E]">
+            Or passcode (device only)
+          </span>
+          <div className="flex-grow border-t border-[#F5F1E8]/15" />
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -71,7 +132,6 @@ export function AdminLockScreen({
               <input
                 id="owner-passcode"
                 type={showPasscode ? 'text' : 'password'}
-                autoFocus
                 autoComplete="current-password"
                 value={passcode}
                 onChange={(e) => {
@@ -97,7 +157,7 @@ export function AdminLockScreen({
           </div>
 
           {error && (
-            <p className="text-xs text-amber-300" role="alert">
+            <p className="text-xs text-amber-300 leading-relaxed" role="alert">
               {error}
             </p>
           )}
@@ -106,10 +166,10 @@ export function AdminLockScreen({
             <button
               type="submit"
               disabled={checking}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] transition-colors disabled:opacity-60"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-[#DFC388]/40 text-[#DFC388] text-xs font-semibold hover:bg-[#1D3A2A] transition-colors disabled:opacity-60"
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>{checking ? 'Verifying...' : 'Unlock Admin'}</span>
+              <span>{checking ? 'Verifying...' : 'Unlock with Passcode'}</span>
             </button>
 
             <button

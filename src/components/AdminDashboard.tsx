@@ -2,9 +2,12 @@ import React, {useRef, useState} from 'react';
 import {
   ArrowLeft,
   Check,
+  Cloud,
   Download,
+  Globe,
   Lock,
   Plus,
+  RefreshCw,
   RotateCcw,
   Trash2,
   Upload,
@@ -12,6 +15,7 @@ import {
 import {
   ClinicSiteConfig,
   GALLERY_TABS,
+  GalleryEntry,
   GalleryTabId,
   ServiceItem,
   extractTikTokVideoId,
@@ -49,6 +53,16 @@ interface AdminDashboardProps {
   onReset: () => void;
   onClose: () => void;
   onLockSession?: () => void;
+  isCloudAdmin?: boolean;
+  cloudAccountEmail?: string | null;
+  cloudSyncStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  cloudSyncError?: string | null;
+  onConnectGoogle?: () => Promise<void>;
+  onUploadDoctorPortrait?: (url: string | null, bgMatched: boolean) => Promise<void>;
+  onSaveGalleryItem?: (item: GalleryEntry) => Promise<void>;
+  onDeleteGalleryItem?: (itemId: string) => Promise<void>;
+  onSyncNow?: () => Promise<void>;
+  onRestoreBackup?: (restored: ClinicSiteConfig) => Promise<void>;
 }
 
 type PhotoUploadFormat = 'before-after' | 'single';
@@ -98,6 +112,16 @@ export function AdminDashboard({
   onReset,
   onClose,
   onLockSession,
+  isCloudAdmin = false,
+  cloudAccountEmail = null,
+  cloudSyncStatus = 'idle',
+  cloudSyncError = null,
+  onConnectGoogle,
+  onUploadDoctorPortrait,
+  onSaveGalleryItem,
+  onDeleteGalleryItem,
+  onSyncNow,
+  onRestoreBackup,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [savedToast, setSavedToast] = useState<string | null>(null);
@@ -167,19 +191,35 @@ export function AdminDashboard({
     if (!file) return;
     try {
       const matchedUrl = await matchPhotoBackgroundToPage(file);
-      onUpdate({
-        ...config,
-        doctorPhotoUrl: matchedUrl,
-        doctorPhotoBgMatched: true,
-      });
-      flashSaved('Doctor photograph updated & background matched to page.');
+      if (onUploadDoctorPortrait) {
+        await onUploadDoctorPortrait(matchedUrl, true);
+      } else {
+        onUpdate({
+          ...config,
+          doctorPhotoUrl: matchedUrl,
+          doctorPhotoBgMatched: true,
+        });
+      }
+      flashSaved(
+        isCloudAdmin
+          ? 'Doctor photograph published to live website.'
+          : 'Doctor photograph updated & background matched to page.'
+      );
     } catch {
       try {
         const dataUrl = await readImageAsDataUrl(file);
-        onUpdate({...config, doctorPhotoUrl: dataUrl, doctorPhotoBgMatched: false});
-        flashSaved('Approved doctor photograph updated.');
+        if (onUploadDoctorPortrait) {
+          await onUploadDoctorPortrait(dataUrl, false);
+        } else {
+          onUpdate({...config, doctorPhotoUrl: dataUrl, doctorPhotoBgMatched: false});
+        }
+        flashSaved(
+          isCloudAdmin
+            ? 'Doctor photograph published to live website.'
+            : 'Approved doctor photograph updated.'
+        );
       } catch {
-        // Ignore read failure
+        flashSaved('Unable to upload doctor photograph.');
       }
     }
   };
@@ -198,27 +238,33 @@ export function AdminDashboard({
         photoTitle.trim() ||
         file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim() ||
         `${tabObj.label} Case`;
-      onUpdate({
-        ...config,
-        gallery: [
-          {
-            id: `photo-${Date.now()}`,
-            tab: tabObj.id,
-            tabLabel: tabObj.label,
-            title: cleanTitle,
-            caption: photoCaption.trim(),
-            kind: 'uploaded-photo',
-            imageUrl: dataUrl,
-          },
-          ...config.gallery,
-        ],
-      });
+      const newEntry: GalleryEntry = {
+        id: `photo-${Date.now()}`,
+        tab: tabObj.id,
+        tabLabel: tabObj.label,
+        title: cleanTitle,
+        caption: photoCaption.trim(),
+        kind: 'uploaded-photo',
+        imageUrl: dataUrl,
+      };
+      if (onSaveGalleryItem) {
+        await onSaveGalleryItem(newEntry);
+      } else {
+        onUpdate({
+          ...config,
+          gallery: [newEntry, ...config.gallery],
+        });
+      }
       setPhotoTitle('');
       setPhotoCaption('');
       setPhotoConsentChecked(false);
-      flashSaved('Consented photograph added to gallery.');
+      flashSaved(
+        isCloudAdmin
+          ? 'Consented photograph published live to gallery.'
+          : 'Consented photograph added to gallery.'
+      );
     } catch {
-      // Ignore read failure
+      flashSaved('Unable to upload gallery photograph.');
     }
   };
 
@@ -241,35 +287,45 @@ export function AdminDashboard({
     }
   };
 
-  const handleAddBeforeAfterCase = () => {
+  const handleAddBeforeAfterCase = async () => {
     if (!beforeImageUrl || !afterImageUrl || !photoConsentChecked) return;
     const tabObj =
       photoSections.find((t) => t.id === effectivePhotoTab) ??
       photoSections[0] ??
       gallerySections[0];
     const cleanTitle = photoTitle.trim() || `${tabObj.label} Before & After`;
-    onUpdate({
-      ...config,
-      gallery: [
-        {
-          id: `ba-${Date.now()}`,
-          tab: tabObj.id,
-          tabLabel: tabObj.label,
-          title: cleanTitle,
-          caption: photoCaption.trim(),
-          kind: 'before-after',
-          beforeImageUrl,
-          afterImageUrl,
-        },
-        ...config.gallery,
-      ],
-    });
-    setPhotoTitle('');
-    setPhotoCaption('');
-    setBeforeImageUrl(null);
-    setAfterImageUrl(null);
-    setPhotoConsentChecked(false);
-    flashSaved('Before & After pair added to gallery.');
+    const newEntry: GalleryEntry = {
+      id: `ba-${Date.now()}`,
+      tab: tabObj.id,
+      tabLabel: tabObj.label,
+      title: cleanTitle,
+      caption: photoCaption.trim(),
+      kind: 'before-after',
+      beforeImageUrl,
+      afterImageUrl,
+    };
+    try {
+      if (onSaveGalleryItem) {
+        await onSaveGalleryItem(newEntry);
+      } else {
+        onUpdate({
+          ...config,
+          gallery: [newEntry, ...config.gallery],
+        });
+      }
+      setPhotoTitle('');
+      setPhotoCaption('');
+      setBeforeImageUrl(null);
+      setAfterImageUrl(null);
+      setPhotoConsentChecked(false);
+      flashSaved(
+        isCloudAdmin
+          ? 'Before & After pair published live to gallery.'
+          : 'Before & After pair added to gallery.'
+      );
+    } catch {
+      flashSaved('Unable to upload Before & After pair.');
+    }
   };
 
   const createGallerySection = (
@@ -325,14 +381,23 @@ export function AdminDashboard({
   const handleMoveGalleryItemSection = (itemId: string, nextSectionId: string) => {
     const target = gallerySections.find((s) => s.id === nextSectionId);
     if (!target) return;
-    onUpdate({
-      ...config,
-      gallery: config.gallery.map((item) =>
-        item.id === itemId
-          ? {...item, tab: target.id, tabLabel: target.label}
-          : item
-      ),
-    });
+    const existingItem = config.gallery.find((item) => item.id === itemId);
+    if (existingItem && onSaveGalleryItem) {
+      void onSaveGalleryItem({
+        ...existingItem,
+        tab: target.id,
+        tabLabel: target.label,
+      });
+    } else {
+      onUpdate({
+        ...config,
+        gallery: config.gallery.map((item) =>
+          item.id === itemId
+            ? {...item, tab: target.id, tabLabel: target.label}
+            : item
+        ),
+      });
+    }
     flashSaved(`Moved item to "${target.label}".`);
   };
 
@@ -370,6 +435,17 @@ export function AdminDashboard({
     if (videoTab === sectionId) {
       setVideoTab('videos');
     }
+    if (onSaveGalleryItem) {
+      config.gallery
+        .filter((item) => item.tab === sectionId)
+        .forEach((item) => {
+          void onSaveGalleryItem({
+            ...item,
+            tab: fallback.id,
+            tabLabel: fallback.label,
+          });
+        });
+    }
     onUpdate({
       ...config,
       gallerySections: nextSections,
@@ -378,7 +454,7 @@ export function AdminDashboard({
     flashSaved('Custom gallery section removed.');
   };
 
-  const handleAddVideo = (e: React.FormEvent) => {
+  const handleAddVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     const id = extractTikTokVideoId(videoUrl);
     if (!id) {
@@ -398,26 +474,32 @@ export function AdminDashboard({
       gallerySections.find((s) => s.id === 'videos') ??
       GALLERY_TABS[2];
 
-    onUpdate({
-      ...config,
-      gallery: [
-        {
-          id: `vid-${Date.now()}`,
-          tab: tabObj.id,
-          tabLabel: tabObj.label,
-          title: videoTitle.trim(),
-          caption: '',
-          kind: 'tiktok-video',
-          tiktokVideoId: id,
-          artworkId: 'clinical',
-        },
-        ...config.gallery,
-      ],
-    });
+    const newEntry: GalleryEntry = {
+      id: `vid-${Date.now()}`,
+      tab: tabObj.id,
+      tabLabel: tabObj.label,
+      title: videoTitle.trim(),
+      caption: '',
+      kind: 'tiktok-video',
+      tiktokVideoId: id,
+      artworkId: 'clinical',
+    };
 
-    setVideoTitle('');
-    setVideoUrl('');
-    flashSaved('TikTok video added to Gallery.');
+    try {
+      if (onSaveGalleryItem) {
+        await onSaveGalleryItem(newEntry);
+      } else {
+        onUpdate({
+          ...config,
+          gallery: [newEntry, ...config.gallery],
+        });
+      }
+      setVideoTitle('');
+      setVideoUrl('');
+      flashSaved('TikTok video added to Gallery.');
+    } catch {
+      setVideoError('Unable to save TikTok video.');
+    }
   };
 
   const handleAddService = (e: React.FormEvent) => {
@@ -516,11 +598,15 @@ export function AdminDashboard({
                 e.target.value = '';
                 if (!file) return;
                 const reader = new FileReader();
-                reader.onload = () => {
+                reader.onload = async () => {
                   try {
                     const text = typeof reader.result === 'string' ? reader.result : '';
                     const restored = parseClinicMasterBackup(text);
-                    onUpdate(restored);
+                    if (onRestoreBackup) {
+                      await onRestoreBackup(restored);
+                    } else {
+                      onUpdate(restored);
+                    }
                     flashSaved('Master backup restored.');
                   } catch {
                     flashSaved('Invalid backup file.');
@@ -529,6 +615,27 @@ export function AdminDashboard({
                 reader.readAsText(file);
               }}
             />
+            {isCloudAdmin && onSyncNow && (
+              <button
+                type="button"
+                onClick={() => void onSyncNow()}
+                disabled={cloudSyncStatus === 'saving'}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/35 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] whitespace-nowrap shrink-0 disabled:opacity-60"
+              >
+                {cloudSyncStatus === 'saving' ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {cloudSyncStatus === 'saving'
+                    ? 'Syncing...'
+                    : cloudSyncStatus === 'saved'
+                    ? 'Live Synced'
+                    : 'Sync Live'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -584,6 +691,35 @@ export function AdminDashboard({
       </header>
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 sm:py-10">
+        {!isCloudAdmin ? (
+          <div className="mb-6 rounded-xl matte-forest-card border border-[#DFC388]/35 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-[#D5DDD7]">
+              Currently editing in <strong className="text-[#F5F1E8]">local device mode</strong>. Connect your clinic Google account to publish photos &amp; edits live across all devices.
+            </p>
+            {onConnectGoogle && (
+              <button
+                type="button"
+                onClick={() => void onConnectGoogle()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-bold hover:bg-[#EBD29D] whitespace-nowrap shrink-0"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>Connect Google for Live Sync</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mb-6 rounded-xl matte-forest-card border border-[#DFC388]/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#C4D0C8]">
+              Live public sync active for{' '}
+              <strong className="text-[#DFC388]">{cloudAccountEmail}</strong>. Any photo or edit uploaded here updates for all visitors.
+            </span>
+            {cloudSyncError && (
+              <span className="text-amber-300" role="alert">
+                {cloudSyncError}
+              </span>
+            )}
+          </div>
+        )}
         <div
           role="tablist"
           aria-label="Admin dashboard sections"
@@ -791,13 +927,17 @@ export function AdminDashboard({
                   {config.doctorPhotoUrl && (
                     <button
                       type="button"
-                      onClick={() =>
-                        onUpdate({
-                          ...config,
-                          doctorPhotoUrl: null,
-                          doctorPhotoBgMatched: false,
-                        })
-                      }
+                      onClick={() => {
+                        if (onUploadDoctorPortrait) {
+                          void onUploadDoctorPortrait(null, false);
+                        } else {
+                          onUpdate({
+                            ...config,
+                            doctorPhotoUrl: null,
+                            doctorPhotoBgMatched: false,
+                          });
+                        }
+                      }}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1384,7 +1524,7 @@ export function AdminDashboard({
                 <button
                   type="button"
                   disabled={!photoConsentChecked || !beforeImageUrl || !afterImageUrl}
-                  onClick={handleAddBeforeAfterCase}
+                  onClick={() => void handleAddBeforeAfterCase()}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold disabled:opacity-40 hover:bg-[#EBD29D]"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1472,12 +1612,16 @@ export function AdminDashboard({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        onUpdate({
-                          ...config,
-                          gallery: config.gallery.filter((g) => g.id !== item.id),
-                        })
-                      }
+                      onClick={() => {
+                        if (onDeleteGalleryItem) {
+                          void onDeleteGalleryItem(item.id);
+                        } else {
+                          onUpdate({
+                            ...config,
+                            gallery: config.gallery.filter((g) => g.id !== item.id),
+                          });
+                        }
+                      }}
                       className="p-2 rounded-lg text-amber-300 hover:bg-[#142A1E] shrink-0"
                       aria-label={`Remove ${item.title}`}
                     >
@@ -1651,12 +1795,16 @@ export function AdminDashboard({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        onUpdate({
-                          ...config,
-                          gallery: config.gallery.filter((g) => g.id !== vid.id),
-                        })
-                      }
+                      onClick={() => {
+                        if (onDeleteGalleryItem) {
+                          void onDeleteGalleryItem(vid.id);
+                        } else {
+                          onUpdate({
+                            ...config,
+                            gallery: config.gallery.filter((g) => g.id !== vid.id),
+                          });
+                        }
+                      }}
                       className="p-2 rounded-lg text-amber-300 hover:bg-[#142A1E]"
                       aria-label={`Remove ${vid.title}`}
                     >

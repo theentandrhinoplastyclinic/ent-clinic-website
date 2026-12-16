@@ -17,6 +17,7 @@ interface HeaderHeroProps {
   config: ClinicSiteConfig;
   onDoctorPhotoChange: (url: string | null) => void;
   canEditPhoto?: boolean;
+  syncingPhoto?: boolean;
 }
 
 const NAV_LINKS = [
@@ -57,6 +58,7 @@ export function HeaderHero({
   config,
   onDoctorPhotoChange,
   canEditPhoto = false,
+  syncingPhoto = false,
 }: HeaderHeroProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -221,19 +223,25 @@ export function HeaderHero({
                   {canEditPhoto && (
                     <button
                       type="button"
-                      disabled={matchingPhoto}
+                      disabled={matchingPhoto || syncingPhoto}
                       onClick={() => fileInputRef.current?.click()}
                       className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142A1E]/90 border border-[#DFC388]/40 text-xs font-medium text-[#F5F1E8] hover:text-white hover:border-[#DFC388] opacity-85 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity whitespace-nowrap shrink-0 disabled:opacity-100"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{matchingPhoto ? 'Matching background...' : 'Replace Photo'}</span>
+                      <span>
+                        {matchingPhoto
+                          ? 'Matching background...'
+                          : syncingPhoto
+                          ? 'Publishing...'
+                          : 'Replace Photo'}
+                      </span>
                     </button>
                   )}
                 </div>
               ) : canEditPhoto ? (
                 <button
                   type="button"
-                  disabled={matchingPhoto}
+                  disabled={matchingPhoto || syncingPhoto}
                   onClick={() => fileInputRef.current?.click()}
                   className="w-full aspect-[3/4] rounded-xl bg-transparent border border-dashed border-[#DFC388]/30 hover:border-[#DFC388]/60 hover:bg-[#193425]/45 transition-colors flex flex-col items-center justify-center text-center p-8 cursor-pointer"
                 >
@@ -244,11 +252,19 @@ export function HeaderHero({
                   <p className="mt-1.5 text-sm text-[#CFD8D2]">
                     {matchingPhoto
                       ? 'Matching photo background to page...'
+                      : syncingPhoto
+                      ? 'Publishing photo to live site...'
                       : 'Upload your portrait photograph'}
                   </p>
                   <span className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-md border border-[#DFC388]/50 text-xs font-semibold text-[#DFC388]">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{matchingPhoto ? 'Processing...' : 'Choose Photo'}</span>
+                    <span>
+                      {matchingPhoto
+                        ? 'Processing...'
+                        : syncingPhoto
+                        ? 'Publishing...'
+                        : 'Choose Photo'}
+                    </span>
                   </span>
                 </button>
               ) : (

@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "ClinicConfig": {
+      "title": "ClinicConfig",
+      "description": "Public clinic configuration, surgeon profile, services, gallery tabs, videos, announcements, and contact information.",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "surgeonName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "surgeonTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "pioneeringStatements": { "type": "array", "description": "Up to 10 pioneering milestone strings" },
+        "subspecialtiesLine": { "type": "string", "maxLength": 250 },
+        "aboutIntro": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "qualifications": { "type": "array", "description": "Up to 20 qualifications" },
+        "experience": { "type": "array", "description": "Up to 20 experience items" },
+        "services": { "type": "array", "description": "Up to 30 specialist services" },
+        "gallerySections": { "type": "array", "description": "Up to 20 gallery section tabs" },
+        "educationVideos": { "type": "array", "description": "Up to 30 educational videos" },
+        "announcements": { "type": "array", "description": "Up to 20 announcements" },
+        "hiddenDefaultGalleryIds": { "type": "array", "description": "Up to 10 default gallery plate IDs hidden by owner" },
+        "contact": {
+          "type": "object",
+          "description": "Public clinic contact details"
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "heroTitle",
+        "surgeonName",
+        "surgeonTitle",
+        "pioneeringStatements",
+        "subspecialtiesLine",
+        "aboutIntro",
+        "qualifications",
+        "experience",
+        "services",
+        "gallerySections",
+        "educationVideos",
+        "announcements",
+        "hiddenDefaultGalleryIds",
+        "contact",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClinicPortraitMedia": {
+      "title": "ClinicPortraitMedia",
+      "description": "Dedicated document storing the approved doctor portrait image URL/data URL for cross-device live updates.",
+      "type": "object",
+      "properties": {
+        "imageUrl": { "type": "string", "maxLength": 850000 },
+        "bgMatched": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["imageUrl", "bgMatched", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Individual gallery photo, before/after pair, TikTok video, or editorial item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tab": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tabLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "kind": {
+          "type": "string",
+          "enum": ["editorial-plate", "uploaded-photo", "before-after", "tiktok-video"]
+        },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "beforeImageUrl": { "type": "string", "maxLength": 350000 },
+        "afterImageUrl": { "type": "string", "maxLength": 350000 },
+        "tiktokVideoId": { "type": "string", "maxLength": 64 },
+        "artworkId": { "type": "string", "maxLength": 32 },
+        "isPublic": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "tab",
+        "tabLabel",
+        "title",
+        "caption",
+        "kind",
+        "imageUrl",
+        "beforeImageUrl",
+        "afterImageUrl",
+        "tiktokVideoId",
+        "artworkId",
+        "isPublic",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized clinic administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/clinic_config/{configId}": {
+      "schema": { "$ref": "#/entities/ClinicConfig" },
+      "description": "Public clinic configuration document (main)."
+    },
+    "/clinic_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/ClinicPortraitMedia" },
+      "description": "Doctor portrait media document (portrait)."
+    },
+    "/gallery_items/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Public consented gallery photos, before/after comparisons, and TikTok videos."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization records."
+    }
+  }
+}

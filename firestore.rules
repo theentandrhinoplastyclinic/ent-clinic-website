@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Pillar 3 & Phase 3: Global Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthenticatedVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdminRole() {
+      return request.auth.token.email == 'the.ent.and.rhinoplasty.clinic@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isAuthenticatedVerified() && isAdminRole();
+    }
+
+    // --- Pillar 2 & 5: Entity Validation Blueprints ---
+    function isValidContactMap(contact) {
+      return contact is map &&
+        contact.keys().hasAll([
+          'clinicName', 'address', 'opdHours', 'phoneDisplay', 'phoneHref',
+          'secondaryPhoneDisplay', 'secondaryPhoneHref', 'whatsappNumber',
+          'email', 'googleMapsUrl', 'tiktokHandle', 'tiktokUrl'
+        ]) &&
+        contact.keys().hasOnly([
+          'clinicName', 'address', 'opdHours', 'phoneDisplay', 'phoneHref',
+          'secondaryPhoneDisplay', 'secondaryPhoneHref', 'whatsappNumber',
+          'email', 'googleMapsUrl', 'tiktokHandle', 'tiktokUrl'
+        ]) &&
+        contact.clinicName is string && contact.clinicName.size() <= 200 &&
+        contact.address is string && contact.address.size() <= 300 &&
+        contact.opdHours is string && contact.opdHours.size() <= 300 &&
+        contact.phoneDisplay is string && contact.phoneDisplay.size() <= 64 &&
+        contact.phoneHref is string && contact.phoneHref.size() <= 64 &&
+        contact.secondaryPhoneDisplay is string && contact.secondaryPhoneDisplay.size() <= 64 &&
+        contact.secondaryPhoneHref is string && contact.secondaryPhoneHref.size() <= 64 &&
+        contact.whatsappNumber is string && contact.whatsappNumber.size() <= 64 &&
+        contact.email is string && contact.email.size() <= 254 &&
+        contact.googleMapsUrl is string && contact.googleMapsUrl.size() <= 500 &&
+        contact.tiktokHandle is string && contact.tiktokHandle.size() <= 100 &&
+        contact.tiktokUrl is string && contact.tiktokUrl.size() <= 500;
+    }
+
+    function isValidClinicConfig(data) {
+      return data.keys().hasAll([
+          'heroTitle', 'surgeonName', 'surgeonTitle', 'pioneeringStatements',
+          'subspecialtiesLine', 'aboutIntro', 'qualifications', 'experience',
+          'services', 'gallerySections', 'educationVideos', 'announcements',
+          'hiddenDefaultGalleryIds', 'contact', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'heroTitle', 'surgeonName', 'surgeonTitle', 'pioneeringStatements',
+          'subspecialtiesLine', 'aboutIntro', 'qualifications', 'experience',
+          'services', 'gallerySections', 'educationVideos', 'announcements',
+          'hiddenDefaultGalleryIds', 'contact', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.heroTitle is string && data.heroTitle.size() > 0 && data.heroTitle.size() <= 200 &&
+        data.surgeonName is string && data.surgeonName.size() > 0 && data.surgeonName.size() <= 160 &&
+        data.surgeonTitle is string && data.surgeonTitle.size() > 0 && data.surgeonTitle.size() <= 160 &&
+        data.pioneeringStatements is list && data.pioneeringStatements.size() <= 10 &&
+        (data.pioneeringStatements.size() == 0 || (data.pioneeringStatements[0] is string && data.pioneeringStatements[0].size() <= 250)) &&
+        data.subspecialtiesLine is string && data.subspecialtiesLine.size() <= 250 &&
+        data.aboutIntro is string && data.aboutIntro.size() > 0 && data.aboutIntro.size() <= 2000 &&
+        data.qualifications is list && data.qualifications.size() <= 20 &&
+        (data.qualifications.size() == 0 || (data.qualifications[0] is string && data.qualifications[0].size() <= 250)) &&
+        data.experience is list && data.experience.size() <= 20 &&
+        (data.experience.size() == 0 || (data.experience[0] is string && data.experience[0].size() <= 300)) &&
+        data.services is list && data.services.size() <= 30 &&
+        (data.services.size() == 0 || data.services[0] is map) &&
+        data.gallerySections is list && data.gallerySections.size() <= 20 &&
+        (data.gallerySections.size() == 0 || data.gallerySections[0] is map) &&
+        data.educationVideos is list && data.educationVideos.size() <= 30 &&
+        (data.educationVideos.size() == 0 || data.educationVideos[0] is map) &&
+        data.announcements is list && data.announcements.size() <= 20 &&
+        (data.announcements.size() == 0 || data.announcements[0] is map) &&
+        data.hiddenDefaultGalleryIds is list && data.hiddenDefaultGalleryIds.size() <= 10 &&
+        (data.hiddenDefaultGalleryIds.size() == 0 || (data.hiddenDefaultGalleryIds[0] is string && data.hiddenDefaultGalleryIds[0].size() <= 128)) &&
+        isValidContactMap(data.contact) &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClinicPortrait(data) {
+      return data.keys().hasAll(['imageUrl', 'bgMatched', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['imageUrl', 'bgMatched', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.imageUrl is string && data.imageUrl.size() <= 850000 &&
+        data.bgMatched is bool &&
+        data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'tab', 'tabLabel', 'title', 'caption', 'kind',
+          'imageUrl', 'beforeImageUrl', 'afterImageUrl', 'tiktokVideoId',
+          'artworkId', 'isPublic', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'tab', 'tabLabel', 'title', 'caption', 'kind',
+          'imageUrl', 'beforeImageUrl', 'afterImageUrl', 'tiktokVideoId',
+          'artworkId', 'isPublic', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == itemId && isValidId(data.id) &&
+        data.tab is string && data.tab.size() > 0 && data.tab.size() <= 100 &&
+        data.tabLabel is string && data.tabLabel.size() > 0 && data.tabLabel.size() <= 100 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.caption is string && data.caption.size() <= 1000 &&
+        data.kind in ['editorial-plate', 'uploaded-photo', 'before-after', 'tiktok-video'] &&
+        data.imageUrl is string && data.imageUrl.size() <= 450000 &&
+        data.beforeImageUrl is string && data.beforeImageUrl.size() <= 350000 &&
+        data.afterImageUrl is string && data.afterImageUrl.size() <= 350000 &&
+        data.tiktokVideoId is string && data.tiktokVideoId.size() <= 64 &&
+        data.artworkId is string && data.artworkId.size() <= 32 &&
+        data.isPublic is bool &&
+        data.sortOrder is number &&
+        data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /clinic_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if false;
+      allow create: if isAuthenticatedVerified() &&
+        isValidId(configId) && configId == 'main' &&
+        isValidClinicConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdminRole();
+      allow update: if isAuthenticatedVerified() &&
+        isValidId(configId) && configId == 'main' &&
+        isValidClinicConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroTitle', 'surgeonName', 'surgeonTitle', 'pioneeringStatements',
+          'subspecialtiesLine', 'aboutIntro', 'qualifications', 'experience',
+          'services', 'gallerySections', 'educationVideos', 'announcements',
+          'hiddenDefaultGalleryIds', 'contact', 'updatedBy', 'updatedAt'
+        ]) &&
+        isAdminRole();
+      allow delete: if isAuthenticatedVerified() && isValidId(configId) && configId == 'main' && isAdminRole();
+    }
+
+    match /clinic_media/{mediaId} {
+      allow get: if isValidId(mediaId) && mediaId == 'portrait';
+      allow list: if false;
+      allow create: if isAuthenticatedVerified() &&
+        isValidId(mediaId) && mediaId == 'portrait' &&
+        isValidClinicPortrait(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdminRole();
+      allow update: if isAuthenticatedVerified() &&
+        isValidId(mediaId) && mediaId == 'portrait' &&
+        isValidClinicPortrait(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'bgMatched', 'updatedBy', 'updatedAt']) &&
+        isAdminRole();
+      allow delete: if isAuthenticatedVerified() && isValidId(mediaId) && mediaId == 'portrait' && isAdminRole();
+    }
+
+    match /gallery_items/{itemId} {
+      allow get: if isValidId(itemId) && (resource == null ? isAdmin() : (existing().isPublic == true || isAdmin()));
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isAuthenticatedVerified() &&
+        isValidId(itemId) &&
+        isValidGalleryItem(incoming(), itemId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdminRole();
+      allow update: if isAuthenticatedVerified() &&
+        isValidId(itemId) &&
+        isValidGalleryItem(incoming(), itemId) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'tab', 'tabLabel', 'title', 'caption', 'kind',
+          'imageUrl', 'beforeImageUrl', 'afterImageUrl', 'tiktokVideoId',
+          'artworkId', 'isPublic', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdminRole();
+      allow delete: if isAuthenticatedVerified() && isValidId(itemId) && isAdminRole();
+    }
+
+    match /admins/{userId} {
+      allow get: if isAuthenticatedVerified() && isValidId(userId) && (request.auth.uid == userId || isAdminRole());
+      allow list: if false;
+      allow create: if isAuthenticatedVerified() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        isAdminRole();
+      allow update: if false;
+      allow delete: if isAuthenticatedVerified() && isValidId(userId) && isAdminRole();
+    }
+
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

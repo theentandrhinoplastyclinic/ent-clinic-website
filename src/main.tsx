@@ -1,7 +1,11 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {ErrorBoundary} from './components/ErrorBoundary.tsx';
+import {testConnection} from './firebase.ts';
 import './index.css';
+
+void testConnection();
 
 // Tier 1 Google Maps Platform Quota Defense (Demo/GHP key)
 (window as unknown as {gm_authFailure?: () => void}).gm_authFailure = () => {
@@ -19,6 +23,8 @@ console.error = (...args: unknown[]) => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-  </StrictMode>,
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  </StrictMode>
 );
