@@ -1,5 +1,11 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {User, onAuthStateChanged, signInWithPopup, signOut} from 'firebase/auth';
+import {
+  User,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {Lock, Settings} from 'lucide-react';
 import {AdminDashboard} from './components/AdminDashboard';
 import {AdminLockScreen} from './components/AdminLockScreen';
@@ -27,11 +33,7 @@ import {
   saveGalleryItemToCloud,
   subscribePublicClinicData,
 } from './services/clinicCloudSync';
-import {
-  isOwnerSessionUnlocked,
-  lockOwnerSession,
-  unlockOwnerSession,
-} from './utils/adminAuth';
+import {lockOwnerSession, unlockOwnerSession} from './utils/adminAuth';
 import {matchPhotoBackgroundToPage} from './utils/matchPhotoBackground';
 
 function isAdminRouteRequested(): boolean {
@@ -43,11 +45,9 @@ function isAdminRouteRequested(): boolean {
 export default function App() {
   const [config, setConfig] = useState<ClinicSiteConfig>(() => loadClinicConfig());
   const [hiddenDefaultGalleryIds, setHiddenDefaultGalleryIds] = useState<string[]>([]);
-  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() =>
-    isOwnerSessionUnlocked()
-  );
-  const [, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authScreenError, setAuthScreenError] = useState<string | null>(null);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [syncingPortrait, setSyncingPortrait] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<
@@ -73,9 +73,28 @@ export default function App() {
     latestHiddenIdsRef.current = hiddenDefaultGalleryIds;
   }, [hiddenDefaultGalleryIds]);
 
-  const effectiveOwnerUnlocked = ownerUnlocked || isCloudAdmin;
-
   useEffect(() => {
+    void getRedirectResult(auth)
+      .then(async (result) => {
+        if (!result?.user) return;
+        const allowed = await isCurrentUserAdmin();
+        if (!allowed) {
+          const signedEmail = result.user.email || 'this account';
+          await signOut(auth);
+          setAuthScreenError(
+            `Signed in as ${signedEmail}. Please use ${OWNER_ADMIN_EMAIL} to publish live updates.`
+          );
+        } else {
+          setIsCloudAdmin(true);
+          unlockOwnerSession();
+        }
+      })
+      .catch((err) => {
+        setAuthScreenError(
+          err instanceof Error ? err.message : 'Unable to complete Google sign-in.'
+        );
+      });
+
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setAuthUser(user);
       if (user) {
@@ -83,10 +102,13 @@ export default function App() {
         setIsCloudAdmin(admin);
         if (admin) {
           unlockOwnerSession();
-          setOwnerUnlocked(true);
+          setAuthScreenError(null);
+        } else {
+          lockOwnerSession();
         }
       } else {
         setIsCloudAdmin(false);
+        lockOwnerSession();
       }
       setAuthReady(true);
     });
@@ -98,7 +120,6 @@ export default function App() {
       setHiddenDefaultGalleryIds(cloud.hiddenDefaultGalleryIds);
       setConfig((prev) => {
         const merged = mergeCloudStateWithConfig(prev, cloud);
-        // Preserve active unsaved text draft if debounce timer is pending
         const nextConfig =
           debounceTimerRef.current !== null
             ? {
@@ -207,6 +228,13 @@ export default function App() {
     url: string | null,
     bgMatched: boolean
   ) => {
+    if (!isCloudAdmin) {
+      const msg = 'Please sign in with Google in #admin to publish photos publicly.';
+      setCloudSyncStatus('error');
+      setCloudSyncError(msg);
+      throw new Error(msg);
+    }
+
     const optimistic: ClinicSiteConfig = {
       ...latestConfigRef.current,
       doctorPhotoUrl: url,
@@ -215,33 +243,38 @@ export default function App() {
     setConfig(optimistic);
     saveClinicConfig(optimistic);
 
-    if (isCloudAdmin) {
-      setSyncingPortrait(true);
-      setCloudSyncStatus('saving');
-      setCloudSyncError(null);
-      try {
-        const persistedUrl = await saveDoctorPortraitToCloud(url, bgMatched);
-        const synced: ClinicSiteConfig = {
-          ...latestConfigRef.current,
-          doctorPhotoUrl: persistedUrl,
-          doctorPhotoBgMatched: bgMatched,
-        };
-        setConfig(synced);
-        saveClinicConfig(synced);
-        setCloudSyncStatus('saved');
-      } catch (err) {
-        setCloudSyncStatus('error');
-        setCloudSyncError(
-          err instanceof Error ? err.message : 'Failed to upload portrait.'
-        );
-        throw err;
-      } finally {
-        setSyncingPortrait(false);
-      }
+    setSyncingPortrait(true);
+    setCloudSyncStatus('saving');
+    setCloudSyncError(null);
+    try {
+      const persistedUrl = await saveDoctorPortraitToCloud(url, bgMatched);
+      const synced: ClinicSiteConfig = {
+        ...latestConfigRef.current,
+        doctorPhotoUrl: persistedUrl,
+        doctorPhotoBgMatched: bgMatched,
+      };
+      setConfig(synced);
+      saveClinicConfig(synced);
+      setCloudSyncStatus('saved');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Failed to upload portrait.'
+      );
+      throw err;
+    } finally {
+      setSyncingPortrait(false);
     }
   };
 
   const handleSaveGalleryItem = async (entry: GalleryEntry) => {
+    if (!isCloudAdmin) {
+      const msg = 'Please sign in with Google in #admin to publish photos publicly.';
+      setCloudSyncStatus('error');
+      setCloudSyncError(msg);
+      throw new Error(msg);
+    }
+
     const prevGallery = latestConfigRef.current.gallery;
     const existsLocally = prevGallery.some((g) => g.id === entry.id);
     const nextGallery = existsLocally
@@ -254,29 +287,28 @@ export default function App() {
     setConfig(nextConfig);
     saveClinicConfig(nextConfig);
 
-    if (isCloudAdmin) {
-      setCloudSyncStatus('saving');
-      setCloudSyncError(null);
-      try {
-        const savedEntry = await saveGalleryItemToCloud(entry);
-        const syncedGallery = latestConfigRef.current.gallery.map((g) =>
-          g.id === entry.id || g.id === savedEntry.id ? savedEntry : g
-        );
-        const syncedConfig = {...latestConfigRef.current, gallery: syncedGallery};
-        setConfig(syncedConfig);
-        saveClinicConfig(syncedConfig);
-        setCloudSyncStatus('saved');
-      } catch (err) {
-        setCloudSyncStatus('error');
-        setCloudSyncError(
-          err instanceof Error ? err.message : 'Failed to publish gallery item.'
-        );
-        throw err;
-      }
+    setCloudSyncStatus('saving');
+    setCloudSyncError(null);
+    try {
+      const savedEntry = await saveGalleryItemToCloud(entry);
+      const syncedGallery = latestConfigRef.current.gallery.map((g) =>
+        g.id === entry.id || g.id === savedEntry.id ? savedEntry : g
+      );
+      const syncedConfig = {...latestConfigRef.current, gallery: syncedGallery};
+      setConfig(syncedConfig);
+      saveClinicConfig(syncedConfig);
+      setCloudSyncStatus('saved');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Failed to publish gallery item.'
+      );
+      throw err;
     }
   };
 
   const handleDeleteGalleryItem = async (itemId: string) => {
+    if (!isCloudAdmin) return;
     const nextGallery = latestConfigRef.current.gallery.filter(
       (g) => g.id !== itemId
     );
@@ -297,21 +329,19 @@ export default function App() {
       setHiddenDefaultGalleryIds(nextHiddenIds);
     }
 
-    if (isCloudAdmin) {
-      setCloudSyncStatus('saving');
-      setCloudSyncError(null);
-      try {
-        await deleteGalleryItemFromCloud(itemId);
-        if (isDefaultPlate) {
-          await saveClinicConfigToCloud(nextConfig, nextHiddenIds);
-        }
-        setCloudSyncStatus('saved');
-      } catch (err) {
-        setCloudSyncStatus('error');
-        setCloudSyncError(
-          err instanceof Error ? err.message : 'Failed to delete gallery item.'
-        );
+    setCloudSyncStatus('saving');
+    setCloudSyncError(null);
+    try {
+      await deleteGalleryItemFromCloud(itemId);
+      if (isDefaultPlate) {
+        await saveClinicConfigToCloud(nextConfig, nextHiddenIds);
       }
+      setCloudSyncStatus('saved');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        err instanceof Error ? err.message : 'Failed to delete gallery item.'
+      );
     }
   };
 
@@ -380,7 +410,6 @@ export default function App() {
       }
       setIsCloudAdmin(true);
       unlockOwnerSession();
-      setOwnerUnlocked(true);
     } catch (err) {
       setCloudSyncError(
         err instanceof Error ? err.message : 'Unable to connect Google account.'
@@ -413,7 +442,6 @@ export default function App() {
       debounceTimerRef.current = null;
     }
     lockOwnerSession();
-    setOwnerUnlocked(false);
     setIsCloudAdmin(false);
     setAdminOpen(false);
     clearAdminUrl();
@@ -421,15 +449,15 @@ export default function App() {
   };
 
   if (adminOpen) {
-    if (!effectiveOwnerUnlocked) {
+    if (!isCloudAdmin) {
       return (
         <AdminLockScreen
           clinicName={config.contact.clinicName}
-          configPasscodeHash={config.adminPasscodeHash}
+          checkingAuth={!authReady}
+          initialError={authScreenError}
           onUnlock={(viaGoogle) => {
-            unlockOwnerSession();
-            setOwnerUnlocked(true);
             if (viaGoogle) {
+              unlockOwnerSession();
               setIsCloudAdmin(true);
             }
           }}
@@ -479,12 +507,27 @@ export default function App() {
         </div>
       )}
 
+      {isCloudAdmin && cloudSyncError && (
+        <div className="bg-amber-950/95 border-b border-amber-500/40 text-amber-100 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 flex items-center justify-center gap-3">
+          <span>{cloudSyncError}</span>
+          <button
+            type="button"
+            onClick={() => setCloudSyncError(null)}
+            className="underline font-semibold text-amber-200 hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <HeaderHero
         config={config}
-        canEditPhoto={effectiveOwnerUnlocked}
+        canEditPhoto={isCloudAdmin}
         syncingPhoto={syncingPortrait}
         onDoctorPhotoChange={(url) => {
-          void handleUploadDoctorPortrait(url, Boolean(url));
+          void handleUploadDoctorPortrait(url, Boolean(url)).catch(() => {
+            // cloudSyncError banner handles display cleanly
+          });
         }}
       />
 
@@ -494,7 +537,7 @@ export default function App() {
         <ContactAndMapSection
           config={config}
           onConfigureWhatsapp={
-            effectiveOwnerUnlocked
+            isCloudAdmin
               ? () => {
                   setAdminInitialTab('contact');
                   setAdminOpen(true);
@@ -534,7 +577,7 @@ export default function App() {
           </div>
         </div>
 
-        {effectiveOwnerUnlocked && (
+        {isCloudAdmin && (
           <div className="absolute bottom-3.5 right-4 sm:right-6 flex items-center gap-2">
             <button
               type="button"

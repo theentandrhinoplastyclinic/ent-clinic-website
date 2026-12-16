@@ -125,6 +125,16 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [uploadingPortrait, setUploadingPortrait] = useState(false);
+  const [portraitFeedback, setPortraitFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [galleryFeedback, setGalleryFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [newPasscode, setNewPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
@@ -189,38 +199,53 @@ export function AdminDashboard({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setUploadingPortrait(true);
+    setPortraitFeedback(null);
+
+    let processedUrl: string;
+    let bgMatched = false;
     try {
-      const matchedUrl = await matchPhotoBackgroundToPage(file);
+      processedUrl = await matchPhotoBackgroundToPage(file);
+      bgMatched = true;
+    } catch {
+      try {
+        processedUrl = await readImageAsDataUrl(file);
+      } catch (readErr) {
+        setUploadingPortrait(false);
+        setPortraitFeedback({
+          type: 'error',
+          text:
+            readErr instanceof Error
+              ? readErr.message
+              : 'Could not read the selected image file.',
+        });
+        return;
+      }
+    }
+
+    try {
       if (onUploadDoctorPortrait) {
-        await onUploadDoctorPortrait(matchedUrl, true);
+        await onUploadDoctorPortrait(processedUrl, bgMatched);
       } else {
         onUpdate({
           ...config,
-          doctorPhotoUrl: matchedUrl,
-          doctorPhotoBgMatched: true,
+          doctorPhotoUrl: processedUrl,
+          doctorPhotoBgMatched: bgMatched,
         });
       }
-      flashSaved(
-        isCloudAdmin
-          ? 'Doctor photograph published to live website.'
-          : 'Doctor photograph updated & background matched to page.'
-      );
-    } catch {
-      try {
-        const dataUrl = await readImageAsDataUrl(file);
-        if (onUploadDoctorPortrait) {
-          await onUploadDoctorPortrait(dataUrl, false);
-        } else {
-          onUpdate({...config, doctorPhotoUrl: dataUrl, doctorPhotoBgMatched: false});
-        }
-        flashSaved(
-          isCloudAdmin
-            ? 'Doctor photograph published to live website.'
-            : 'Approved doctor photograph updated.'
-        );
-      } catch {
-        flashSaved('Unable to upload doctor photograph.');
-      }
+      const okMsg = isCloudAdmin
+        ? 'Doctor photograph published to live website.'
+        : 'Doctor photograph updated.';
+      setPortraitFeedback({type: 'success', text: okMsg});
+      flashSaved(okMsg);
+    } catch (uploadErr) {
+      const errMsg =
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : 'Unable to publish doctor photograph.';
+      setPortraitFeedback({type: 'error', text: errMsg});
+    } finally {
+      setUploadingPortrait(false);
     }
   };
 
@@ -228,6 +253,8 @@ export function AdminDashboard({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !photoConsentChecked) return;
+    setUploadingGallery(true);
+    setGalleryFeedback(null);
     try {
       const dataUrl = await readImageAsDataUrl(file);
       const tabObj =
@@ -258,13 +285,21 @@ export function AdminDashboard({
       setPhotoTitle('');
       setPhotoCaption('');
       setPhotoConsentChecked(false);
-      flashSaved(
-        isCloudAdmin
-          ? 'Consented photograph published live to gallery.'
-          : 'Consented photograph added to gallery.'
-      );
-    } catch {
-      flashSaved('Unable to upload gallery photograph.');
+      const okMsg = isCloudAdmin
+        ? 'Consented photograph published live to gallery.'
+        : 'Consented photograph added to gallery.';
+      setGalleryFeedback({type: 'success', text: okMsg});
+      flashSaved(okMsg);
+    } catch (err) {
+      setGalleryFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to upload gallery photograph.',
+      });
+    } finally {
+      setUploadingGallery(false);
     }
   };
 
@@ -282,13 +317,19 @@ export function AdminDashboard({
       } else {
         setAfterImageUrl(dataUrl);
       }
+      setGalleryFeedback(null);
     } catch {
-      // Ignore read failure
+      setGalleryFeedback({
+        type: 'error',
+        text: 'Could not read the selected image file.',
+      });
     }
   };
 
   const handleAddBeforeAfterCase = async () => {
     if (!beforeImageUrl || !afterImageUrl || !photoConsentChecked) return;
+    setUploadingGallery(true);
+    setGalleryFeedback(null);
     const tabObj =
       photoSections.find((t) => t.id === effectivePhotoTab) ??
       photoSections[0] ??
@@ -318,13 +359,21 @@ export function AdminDashboard({
       setBeforeImageUrl(null);
       setAfterImageUrl(null);
       setPhotoConsentChecked(false);
-      flashSaved(
-        isCloudAdmin
-          ? 'Before & After pair published live to gallery.'
-          : 'Before & After pair added to gallery.'
-      );
-    } catch {
-      flashSaved('Unable to upload Before & After pair.');
+      const okMsg = isCloudAdmin
+        ? 'Before & After pair published live to gallery.'
+        : 'Before & After pair added to gallery.';
+      setGalleryFeedback({type: 'success', text: okMsg});
+      flashSaved(okMsg);
+    } catch (err) {
+      setGalleryFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to publish Before & After pair.',
+      });
+    } finally {
+      setUploadingGallery(false);
     }
   };
 
@@ -692,19 +741,26 @@ export function AdminDashboard({
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 sm:py-10">
         {!isCloudAdmin ? (
-          <div className="mb-6 rounded-xl matte-forest-card border border-[#DFC388]/35 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-[#D5DDD7]">
-              Currently editing in <strong className="text-[#F5F1E8]">local device mode</strong>. Connect your clinic Google account to publish photos &amp; edits live across all devices.
-            </p>
-            {onConnectGoogle && (
-              <button
-                type="button"
-                onClick={() => void onConnectGoogle()}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-bold hover:bg-[#EBD29D] whitespace-nowrap shrink-0"
-              >
-                <Globe className="w-3.5 h-3.5" />
-                <span>Connect Google for Live Sync</span>
-              </button>
+          <div className="mb-6 rounded-xl matte-forest-card border border-[#DFC388]/35 px-4 py-3.5 space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-[#D5DDD7]">
+                Currently editing in <strong className="text-[#F5F1E8]">local device mode</strong>. Connect your clinic Google account to publish photos &amp; edits live across all devices.
+              </p>
+              {onConnectGoogle && (
+                <button
+                  type="button"
+                  onClick={() => void onConnectGoogle()}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-bold hover:bg-[#EBD29D] whitespace-nowrap shrink-0"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Connect Google for Live Sync</span>
+                </button>
+              )}
+            </div>
+            {cloudSyncError && (
+              <p className="text-xs text-amber-300" role="alert">
+                {cloudSyncError}
+              </p>
             )}
           </div>
         ) : (
@@ -918,18 +974,32 @@ export function AdminDashboard({
                   />
                   <button
                     type="button"
+                    disabled={uploadingPortrait}
                     onClick={() => doctorPhotoInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D]"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] disabled:opacity-60"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Upload Approved Photo</span>
+                    <span>
+                      {uploadingPortrait
+                        ? 'Publishing Live...'
+                        : 'Upload Approved Photo'}
+                    </span>
                   </button>
                   {config.doctorPhotoUrl && (
                     <button
                       type="button"
+                      disabled={uploadingPortrait}
                       onClick={() => {
                         if (onUploadDoctorPortrait) {
-                          void onUploadDoctorPortrait(null, false);
+                          void onUploadDoctorPortrait(null, false).catch((err) =>
+                            setPortraitFeedback({
+                              type: 'error',
+                              text:
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Unable to remove photo.',
+                            })
+                          );
                         } else {
                           onUpdate({
                             ...config,
@@ -938,13 +1008,25 @@ export function AdminDashboard({
                           });
                         }
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E]"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E] disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove</span>
                     </button>
                   )}
                 </div>
+                {portraitFeedback && (
+                  <p
+                    role={portraitFeedback.type === 'error' ? 'alert' : 'status'}
+                    className={`mt-3 text-xs ${
+                      portraitFeedback.type === 'error'
+                        ? 'text-amber-300'
+                        : 'text-[#DFC388]'
+                    }`}
+                  >
+                    {portraitFeedback.text}
+                  </p>
+                )}
               </div>
 
               <form
@@ -1523,12 +1605,21 @@ export function AdminDashboard({
               {photoFormat === 'before-after' ? (
                 <button
                   type="button"
-                  disabled={!photoConsentChecked || !beforeImageUrl || !afterImageUrl}
+                  disabled={
+                    uploadingGallery ||
+                    !photoConsentChecked ||
+                    !beforeImageUrl ||
+                    !afterImageUrl
+                  }
                   onClick={() => void handleAddBeforeAfterCase()}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold disabled:opacity-40 hover:bg-[#EBD29D]"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add Before &amp; After Case to Gallery</span>
+                  <span>
+                    {uploadingGallery
+                      ? 'Publishing Live...'
+                      : 'Add Before & After Case to Gallery'}
+                  </span>
                 </button>
               ) : (
                 <>
@@ -1541,14 +1632,30 @@ export function AdminDashboard({
                   />
                   <button
                     type="button"
-                    disabled={!photoConsentChecked}
+                    disabled={uploadingGallery || !photoConsentChecked}
                     onClick={() => galleryPhotoInputRef.current?.click()}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold disabled:opacity-40 hover:bg-[#EBD29D]"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Select &amp; Upload Photograph</span>
+                    <span>
+                      {uploadingGallery
+                        ? 'Publishing Live...'
+                        : 'Select & Upload Photograph'}
+                    </span>
                   </button>
                 </>
+              )}
+              {galleryFeedback && (
+                <p
+                  role={galleryFeedback.type === 'error' ? 'alert' : 'status'}
+                  className={`text-xs ${
+                    galleryFeedback.type === 'error'
+                      ? 'text-amber-300'
+                      : 'text-[#DFC388]'
+                  }`}
+                >
+                  {galleryFeedback.text}
+                </p>
               )}
             </div>
 

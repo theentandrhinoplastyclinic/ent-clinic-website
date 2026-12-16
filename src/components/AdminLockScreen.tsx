@@ -1,33 +1,47 @@
 import React, {useState} from 'react';
-import {signInWithPopup, signOut} from 'firebase/auth';
-import {ArrowLeft, Eye, EyeOff, Globe, Lock} from 'lucide-react';
+import {signInWithPopup, signInWithRedirect, signOut} from 'firebase/auth';
+import {ArrowLeft, Globe, Lock} from 'lucide-react';
 import {OWNER_ADMIN_EMAIL, auth, googleProvider} from '../firebase';
 import {isCurrentUserAdmin} from '../services/clinicCloudSync';
-import {verifyAdminPasscode} from '../utils/adminAuth';
 
 interface AdminLockScreenProps {
   clinicName: string;
-  configPasscodeHash?: string;
+  checkingAuth?: boolean;
+  initialError?: string | null;
   onUnlock: (viaGoogle?: boolean) => void;
   onCancel: () => void;
 }
 
+function isInIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export function AdminLockScreen({
   clinicName,
-  configPasscodeHash,
+  checkingAuth = false,
+  initialError = null,
   onUnlock,
   onCancel,
 }: AdminLockScreenProps) {
-  const [passcode, setPasscode] = useState('');
-  const [showPasscode, setShowPasscode] = useState(false);
-  const [checking, setChecking] = useState(false);
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
 
-  const handleGoogleSignIn = async () => {
+  const displayError = error || initialError;
+
+  const handleGoogleSignIn = async (forceRedirect = false) => {
     setGoogleSigningIn(true);
     setError(null);
     try {
+      if (forceRedirect && !isInIframe()) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
       const allowed = await isCurrentUserAdmin();
@@ -42,39 +56,38 @@ export function AdminLockScreen({
       }
     } catch (err) {
       const code = (err as {code?: string})?.code;
-      if (code === 'auth/popup-closed-by-user') {
-        setError('Google sign-in was closed before completion.');
+      if (
+        (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment') &&
+        !isInIframe()
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setError(
+            redirectErr instanceof Error
+              ? redirectErr.message
+              : 'Unable to open Google sign-in.'
+          );
+        }
+      } else if (code === 'auth/popup-closed-by-user') {
+        setError(
+          'Google sign-in window was closed before completing sign-in.'
+        );
+        if (!isInIframe()) setShowRedirectFallback(true);
       } else if (code === 'auth/unauthorized-domain') {
         setError(
-          `This domain is not yet allowlisted in Firebase Auth. Add ${window.location.hostname} under Firebase Authentication → Settings → Authorized domains.`
+          `Domain ${window.location.hostname} is not allowlisted in Firebase Authentication → Settings → Authorized domains.`
         );
       } else {
         setError(
           err instanceof Error ? err.message : 'Unable to complete Google sign-in.'
         );
+        if (!isInIframe()) setShowRedirectFallback(true);
       }
     } finally {
       setGoogleSigningIn(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!passcode.trim()) {
-      setError('Enter the owner passcode.');
-      return;
-    }
-    setChecking(true);
-    setError(null);
-    try {
-      const valid = await verifyAdminPasscode(passcode, configPasscodeHash);
-      if (valid) {
-        onUnlock(false);
-      } else {
-        setError('Incorrect owner passcode.');
-      }
-    } finally {
-      setChecking(false);
     }
   };
 
@@ -93,95 +106,61 @@ export function AdminLockScreen({
           </div>
         </div>
 
+        <p className="text-sm text-[#D5DDD7] leading-relaxed">
+          Sign in with your clinic Google account (
+          <span className="text-[#DFC388] break-all">{OWNER_ADMIN_EMAIL}</span>) from any phone or computer so uploaded photos and updates appear live for all public visitors.
+        </p>
+
+        {displayError && (
+          <div
+            role="alert"
+            className="rounded-xl bg-amber-950/60 border border-amber-400/35 px-4 py-3 text-xs text-amber-200 leading-relaxed"
+          >
+            {displayError}
+          </div>
+        )}
+
         <div className="space-y-3">
-          <p className="text-sm text-[#D5DDD7] leading-relaxed">
-            Sign in with your clinic Google account (<span className="text-[#DFC388]">{OWNER_ADMIN_EMAIL}</span>) from any phone or computer to upload photos and update the live website for all visitors.
-          </p>
           <button
             type="button"
-            disabled={googleSigningIn}
-            onClick={() => void handleGoogleSignIn()}
+            disabled={googleSigningIn || checkingAuth}
+            onClick={() => void handleGoogleSignIn(false)}
             className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-bold hover:bg-[#EBD29D] transition-colors disabled:opacity-60"
           >
             <Globe className="w-4 h-4" />
             <span>
-              {googleSigningIn
+              {checkingAuth
+                ? 'Checking session...'
+                : googleSigningIn
                 ? 'Signing in with Google...'
-                : 'Sign in with Google (Live Sync)'}
+                : 'Sign in with Google'}
             </span>
+          </button>
+
+          {showRedirectFallback && !isInIframe() && (
+            <button
+              type="button"
+              disabled={googleSigningIn || checkingAuth}
+              onClick={() => void handleGoogleSignIn(true)}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#DFC388]/40 text-xs font-semibold text-[#DFC388] hover:bg-[#1D3A2A] transition-colors disabled:opacity-60"
+            >
+              <span>Use Full-Page Google Redirect (Mobile)</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#1D3A2A] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Website</span>
           </button>
         </div>
 
-        <div className="relative flex items-center py-1">
-          <div className="flex-grow border-t border-[#F5F1E8]/15" />
-          <span className="px-3 text-[11px] uppercase tracking-[0.08em] text-[#96A89E]">
-            Or passcode (device only)
-          </span>
-          <div className="flex-grow border-t border-[#F5F1E8]/15" />
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="owner-passcode"
-              className="block text-xs font-medium text-[#D5DDD7] mb-1.5"
-            >
-              Owner Passcode
-            </label>
-            <div className="relative">
-              <input
-                id="owner-passcode"
-                type={showPasscode ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={passcode}
-                onChange={(e) => {
-                  setPasscode(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="Enter passcode"
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-lg matte-forest-input border border-[#F5F1E8]/20 text-sm text-[#F5F1E8] placeholder:text-[#96A89E]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPasscode((prev) => !prev)}
-                aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#C4D0C8] hover:text-[#F5F1E8]"
-              >
-                {showPasscode ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <p className="text-xs text-amber-300 leading-relaxed" role="alert">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <button
-              type="submit"
-              disabled={checking}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-[#DFC388]/40 text-[#DFC388] text-xs font-semibold hover:bg-[#1D3A2A] transition-colors disabled:opacity-60"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>{checking ? 'Verifying...' : 'Unlock with Passcode'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCancel}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#1D3A2A] transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Website</span>
-            </button>
-          </div>
-        </form>
+        <p className="text-[11px] text-[#96A89E] leading-relaxed">
+          Tip on phones: open this page in Chrome or Safari directly (not inside WhatsApp/Facebook in-app browser) so Google Sign-In works smoothly.
+        </p>
       </div>
     </div>
   );

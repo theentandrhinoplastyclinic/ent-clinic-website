@@ -530,24 +530,6 @@ export function GalleryEditorialPlate({
           strokeOpacity="0.2"
           strokeWidth="0.75"
         />
-        {artworkId === 'rhinoplasty' && (
-          <>
-            <path
-              d="M210 72C200 116 175 152 160 182C152 198 164 218 184 218C196 218 204 208 210 198C216 208 224 218 236 218C256 218 268 198 260 182C245 152 220 116 210 72Z"
-              stroke="#B69149"
-              strokeWidth="1.6"
-            />
-            <line
-              x1="210"
-              y1="86"
-              x2="210"
-              y2="205"
-              stroke="#FAF7F0"
-              strokeDasharray="4 4"
-              strokeWidth="1.2"
-            />
-          </>
-        )}
         {artworkId === 'clinical' && (
           <>
             <circle cx="200" cy="155" r="64" stroke="#B69149" strokeWidth="1.4" />
@@ -561,6 +543,31 @@ export function GalleryEditorialPlate({
             />
             <path d="M170 155H230M200 125V185" stroke="#B69149" strokeWidth="1.3" />
           </>
+        )}
+        {artworkId === 'rhinoplasty' && (
+          <g transform="translate(103.3 72.5) scale(4.8)">
+            <path
+              d="M14.05 4.05C13.9 7.2 14.3 9.4 16.3 12.2C18.8 15.8 22.8 21 25.8 25.2C27.6 27.8 28 29.8 26.8 31.5C25.5 32.8 22.3 32.5 20.1 35.8"
+              stroke="#B69149"
+              strokeWidth="0.333"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M16.4 34C17.3 32.4 20.4 30.8 21.9 31.7"
+              stroke="#B69149"
+              strokeWidth="0.333"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M12.6 32.1C12.3 32.9 12.6 34.1 14.2 34.8"
+              stroke="#B69149"
+              strokeWidth="0.333"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
         )}
         {artworkId === 'ent' && (
           <>
