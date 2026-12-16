@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   Cloud,
+  Crop,
   Download,
   Globe,
   Lock,
@@ -25,6 +26,7 @@ import {
 } from '../data/clinicData';
 import {sha256Hex} from '../utils/adminAuth';
 import {matchPhotoBackgroundToPage} from '../utils/matchPhotoBackground';
+import {CropAspectOption, PhotoCropModal} from './PhotoCropModal';
 
 const SERVICE_ICON_OPTIONS: {value: ServiceItem['artworkId']; label: string}[] = [
   {value: 'general-ent', label: 'Mixed General ENT (Otoscope & Stethoscope)'},
@@ -151,9 +153,16 @@ export function AdminDashboard({
   const [photoTitle, setPhotoTitle] = useState('');
   const [photoCaption, setPhotoCaption] = useState('');
   const [photoTab, setPhotoTab] = useState<GalleryTabId>('rhinoplasty');
+  const [singleImageUrl, setSingleImageUrl] = useState<string | null>(null);
   const [beforeImageUrl, setBeforeImageUrl] = useState<string | null>(null);
   const [afterImageUrl, setAfterImageUrl] = useState<string | null>(null);
   const [photoConsentChecked, setPhotoConsentChecked] = useState(false);
+  const [cropModalState, setCropModalState] = useState<{
+    target: 'single' | 'before' | 'after' | 'portrait';
+    imageSrc: string;
+    title: string;
+    defaultAspect: CropAspectOption;
+  } | null>(null);
 
   // New gallery section form state
   const [newSectionLabel, setNewSectionLabel] = useState('');
@@ -249,22 +258,41 @@ export function AdminDashboard({
     }
   };
 
-  const handleGalleryPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSinglePhotoFileSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !photoConsentChecked) return;
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setSingleImageUrl(dataUrl);
+      if (!photoTitle.trim()) {
+        const derivedTitle = file.name
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[-_]+/g, ' ')
+          .trim();
+        if (derivedTitle) setPhotoTitle(derivedTitle);
+      }
+      setGalleryFeedback(null);
+    } catch {
+      setGalleryFeedback({
+        type: 'error',
+        text: 'Could not read the selected image file.',
+      });
+    }
+  };
+
+  const handleAddSinglePhotoCase = async () => {
+    if (!singleImageUrl || !photoConsentChecked) return;
     setUploadingGallery(true);
     setGalleryFeedback(null);
     try {
-      const dataUrl = await readImageAsDataUrl(file);
       const tabObj =
         photoSections.find((t) => t.id === effectivePhotoTab) ??
         photoSections[0] ??
         gallerySections[0];
-      const cleanTitle =
-        photoTitle.trim() ||
-        file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim() ||
-        `${tabObj.label} Case`;
+      const cleanTitle = photoTitle.trim() || `${tabObj.label} Case`;
       const newEntry: GalleryEntry = {
         id: `photo-${Date.now()}`,
         tab: tabObj.id,
@@ -272,7 +300,7 @@ export function AdminDashboard({
         title: cleanTitle,
         caption: photoCaption.trim(),
         kind: 'uploaded-photo',
-        imageUrl: dataUrl,
+        imageUrl: singleImageUrl,
       };
       if (onSaveGalleryItem) {
         await onSaveGalleryItem(newEntry);
@@ -284,6 +312,7 @@ export function AdminDashboard({
       }
       setPhotoTitle('');
       setPhotoCaption('');
+      setSingleImageUrl(null);
       setPhotoConsentChecked(false);
       const okMsg = isCloudAdmin
         ? 'Consented photograph published live to gallery.'
@@ -986,33 +1015,51 @@ export function AdminDashboard({
                     </span>
                   </button>
                   {config.doctorPhotoUrl && (
-                    <button
-                      type="button"
-                      disabled={uploadingPortrait}
-                      onClick={() => {
-                        if (onUploadDoctorPortrait) {
-                          void onUploadDoctorPortrait(null, false).catch((err) =>
-                            setPortraitFeedback({
-                              type: 'error',
-                              text:
-                                err instanceof Error
-                                  ? err.message
-                                  : 'Unable to remove photo.',
-                            })
-                          );
-                        } else {
-                          onUpdate({
-                            ...config,
-                            doctorPhotoUrl: null,
-                            doctorPhotoBgMatched: false,
-                          });
+                    <>
+                      <button
+                        type="button"
+                        disabled={uploadingPortrait}
+                        onClick={() =>
+                          setCropModalState({
+                            target: 'portrait',
+                            imageSrc: config.doctorPhotoUrl!,
+                            title: 'Crop & Edit Doctor Photograph',
+                            defaultAspect: '3:4',
+                          })
                         }
-                      }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DFC388]/35 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] disabled:opacity-50"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop / Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uploadingPortrait}
+                        onClick={() => {
+                          if (onUploadDoctorPortrait) {
+                            void onUploadDoctorPortrait(null, false).catch((err) =>
+                              setPortraitFeedback({
+                                type: 'error',
+                                text:
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Unable to remove photo.',
+                              })
+                            );
+                          } else {
+                            onUpdate({
+                              ...config,
+                              doctorPhotoUrl: null,
+                              doctorPhotoBgMatched: false,
+                            });
+                          }
+                        }}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#F5F1E8] hover:bg-[#142A1E] disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Remove</span>
-                    </button>
+                        <span>Remove</span>
+                      </button>
+                    </>
                   )}
                 </div>
                 {portraitFeedback && (
@@ -1495,7 +1542,7 @@ export function AdminDashboard({
                 />
               </div>
 
-              {photoFormat === 'before-after' && (
+              {photoFormat === 'before-after' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="rounded-xl matte-forest-deep border border-[#DFC388]/20 p-3.5 space-y-3">
                     <div className="flex items-center justify-between">
@@ -1532,14 +1579,33 @@ export function AdminDashboard({
                       onChange={(e) => void handleBeforeAfterFileSelect('before', e)}
                       className="hidden"
                     />
-                    <button
-                      type="button"
-                      onClick={() => beforePhotoInputRef.current?.click()}
-                      className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 matte-forest-card text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{beforeImageUrl ? 'Replace Before Photo' : 'Select Before Photo'}</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => beforePhotoInputRef.current?.click()}
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 matte-forest-card text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{beforeImageUrl ? 'Replace' : 'Select Before Photo'}</span>
+                      </button>
+                      {beforeImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCropModalState({
+                              target: 'before',
+                              imageSrc: beforeImageUrl,
+                              title: 'Crop & Edit Before Photograph',
+                              defaultAspect: '4:3',
+                            })
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
+                        >
+                          <Crop className="w-3.5 h-3.5" />
+                          <span>Crop / Edit</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="rounded-xl matte-forest-deep border border-[#DFC388]/20 p-3.5 space-y-3">
@@ -1577,14 +1643,99 @@ export function AdminDashboard({
                       onChange={(e) => void handleBeforeAfterFileSelect('after', e)}
                       className="hidden"
                     />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => afterPhotoInputRef.current?.click()}
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 matte-forest-card text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{afterImageUrl ? 'Replace' : 'Select After Photo'}</span>
+                      </button>
+                      {afterImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCropModalState({
+                              target: 'after',
+                              imageSrc: afterImageUrl,
+                              title: 'Crop & Edit After Photograph',
+                              defaultAspect: '4:3',
+                            })
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
+                        >
+                          <Crop className="w-3.5 h-3.5" />
+                          <span>Crop / Edit</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl matte-forest-deep border border-[#DFC388]/20 p-4 space-y-3 max-w-md">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#DFC388]">
+                      Photograph Preview &amp; Edit
+                    </span>
+                    {singleImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setSingleImageUrl(null)}
+                        className="text-[11px] font-medium text-amber-300 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div className="aspect-[4/3] rounded-lg overflow-hidden bg-[#0F2117] border border-[#F5F1E8]/15 flex items-center justify-center">
+                    {singleImageUrl ? (
+                      <img
+                        src={singleImageUrl}
+                        alt="Selected photograph preview"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xs text-[#C4D0C8] px-4 text-center">
+                        Select a photograph below to preview and crop before posting
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    ref={galleryPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handleSinglePhotoFileSelect(e)}
+                    className="hidden"
+                  />
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => afterPhotoInputRef.current?.click()}
-                      className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 matte-forest-card text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45"
+                      onClick={() => galleryPhotoInputRef.current?.click()}
+                      className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 matte-forest-card text-[#F5F1E8] text-xs font-medium hover:border-[#DFC388]/45"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{afterImageUrl ? 'Replace After Photo' : 'Select After Photo'}</span>
+                      <span>
+                        {singleImageUrl ? 'Replace Photo' : 'Select Photo from Device'}
+                      </span>
                     </button>
+                    {singleImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCropModalState({
+                            target: 'single',
+                            imageSrc: singleImageUrl,
+                            title: 'Crop & Edit Photograph',
+                            defaultAspect: '4:3',
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop / Edit</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1622,28 +1773,19 @@ export function AdminDashboard({
                   </span>
                 </button>
               ) : (
-                <>
-                  <input
-                    ref={galleryPhotoInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => void handleGalleryPhotoUpload(e)}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={uploadingGallery || !photoConsentChecked}
-                    onClick={() => galleryPhotoInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold disabled:opacity-40 hover:bg-[#EBD29D]"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>
-                      {uploadingGallery
-                        ? 'Publishing Live...'
-                        : 'Select & Upload Photograph'}
-                    </span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  disabled={uploadingGallery || !photoConsentChecked || !singleImageUrl}
+                  onClick={() => void handleAddSinglePhotoCase()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold disabled:opacity-40 hover:bg-[#EBD29D]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {uploadingGallery
+                      ? 'Publishing Live...'
+                      : 'Publish Photograph to Gallery'}
+                  </span>
+                </button>
               )}
               {galleryFeedback && (
                 <p
@@ -2157,6 +2299,57 @@ export function AdminDashboard({
           </div>
         )}
       </div>
+
+      {cropModalState && (
+        <PhotoCropModal
+          imageSrc={cropModalState.imageSrc}
+          title={cropModalState.title}
+          defaultAspect={cropModalState.defaultAspect}
+          onCancel={() => setCropModalState(null)}
+          onApply={(editedDataUrl) => {
+            const target = cropModalState.target;
+            setCropModalState(null);
+            if (target === 'single') {
+              setSingleImageUrl(editedDataUrl);
+            } else if (target === 'before') {
+              setBeforeImageUrl(editedDataUrl);
+            } else if (target === 'after') {
+              setAfterImageUrl(editedDataUrl);
+            } else if (target === 'portrait') {
+              if (onUploadDoctorPortrait) {
+                setUploadingPortrait(true);
+                setPortraitFeedback(null);
+                void onUploadDoctorPortrait(
+                  editedDataUrl,
+                  Boolean(config.doctorPhotoBgMatched)
+                )
+                  .then(() => {
+                    const okMsg = isCloudAdmin
+                      ? 'Edited doctor photograph published to live website.'
+                      : 'Edited doctor photograph updated.';
+                    setPortraitFeedback({type: 'success', text: okMsg});
+                    flashSaved(okMsg);
+                  })
+                  .catch((err) => {
+                    setPortraitFeedback({
+                      type: 'error',
+                      text:
+                        err instanceof Error
+                          ? err.message
+                          : 'Unable to publish edited photograph.',
+                    });
+                  })
+                  .finally(() => setUploadingPortrait(false));
+              } else {
+                onUpdate({
+                  ...config,
+                  doctorPhotoUrl: editedDataUrl,
+                });
+              }
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

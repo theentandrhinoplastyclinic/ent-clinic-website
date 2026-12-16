@@ -1,5 +1,14 @@
 import React, {useEffect, useState} from 'react';
-import {ChevronLeft, ChevronRight, Columns2, Maximize2, Play, SlidersHorizontal, X} from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  FolderOpen,
+  Maximize2,
+  Play,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import {
   ClinicSiteConfig,
   GALLERY_TABS,
@@ -22,12 +31,14 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
       ? config.gallerySections
       : GALLERY_TABS;
 
-  const visibleGallerySections = gallerySections.filter((tab) =>
-    config.gallery.some(
-      (item) =>
-        item.tab === tab.id &&
-        (tab.id !== 'videos' || item.kind !== 'editorial-plate')
-    )
+  const visibleGallerySections = gallerySections.filter(
+    (tab) =>
+      tab.id === activeTab ||
+      config.gallery.some(
+        (item) =>
+          item.tab === tab.id &&
+          (tab.id !== 'videos' || item.kind !== 'editorial-plate')
+      )
   );
   const hasBeforeAfterItems = config.gallery.some(
     (item) => item.kind === 'before-after'
@@ -36,7 +47,7 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
   const effectiveActiveTab: GalleryFilter =
     activeTab === 'all' ||
     (activeTab === 'before-after' && hasBeforeAfterItems) ||
-    visibleGallerySections.some((s) => s.id === activeTab)
+    gallerySections.some((s) => s.id === activeTab)
       ? activeTab
       : 'all';
 
@@ -47,12 +58,81 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
         gallerySections.find((s) => s.id === effectiveActiveTab)?.label ??
         'Gallery';
 
+  const folderEntries: GalleryEntry[] = (() => {
+    const folders: GalleryEntry[] = [];
+    const seenTabs = new Set<string>();
+
+    for (const section of gallerySections) {
+      const existingPlate = config.gallery.find(
+        (item) => item.tab === section.id && item.kind === 'editorial-plate'
+      );
+      const hasRealItems = config.gallery.some(
+        (item) => item.tab === section.id && item.kind !== 'editorial-plate'
+      );
+      if (existingPlate || hasRealItems) {
+        seenTabs.add(section.id);
+        folders.push(
+          existingPlate
+            ? {
+                ...existingPlate,
+                tabLabel: section.label,
+                title: section.label,
+              }
+            : {
+                id: `folder-${section.id}`,
+                tab: section.id,
+                tabLabel: section.label,
+                title: section.label,
+                caption: '',
+                kind: 'editorial-plate',
+                artworkId: section.id === 'videos' ? 'clinical' : 'rhinoplasty',
+              }
+        );
+      }
+    }
+
+    for (const item of config.gallery) {
+      if (!seenTabs.has(item.tab)) {
+        seenTabs.add(item.tab);
+        folders.push({
+          id: `folder-${item.tab}`,
+          tab: item.tab,
+          tabLabel: item.tabLabel,
+          title: item.tabLabel,
+          caption: '',
+          kind: 'editorial-plate',
+          artworkId: item.tab === 'videos' ? 'clinical' : 'rhinoplasty',
+        });
+      }
+    }
+
+    return folders;
+  })();
+
   const visibleItems =
     effectiveActiveTab === 'all'
-      ? config.gallery
+      ? folderEntries
       : effectiveActiveTab === 'before-after'
       ? config.gallery.filter((item) => item.kind === 'before-after')
-      : config.gallery.filter((item) => item.tab === effectiveActiveTab);
+      : config.gallery.filter(
+          (item) => item.tab === effectiveActiveTab && item.kind !== 'editorial-plate'
+        );
+
+  const lightboxEligibleIndices = visibleItems
+    .map((item, idx) => (item.kind !== 'editorial-plate' ? idx : -1))
+    .filter((idx) => idx !== -1);
+
+  const stepLightbox = (direction: 1 | -1) => {
+    setLightboxIndex((prev) => {
+      if (prev === null || lightboxEligibleIndices.length === 0) return prev;
+      const pos = lightboxEligibleIndices.indexOf(prev);
+      if (pos === -1) return lightboxEligibleIndices[0];
+      const nextPos =
+        (pos + direction + lightboxEligibleIndices.length) %
+        lightboxEligibleIndices.length;
+      return lightboxEligibleIndices[nextPos];
+    });
+  };
 
   const activeItem: GalleryEntry | null =
     lightboxIndex !== null && visibleItems[lightboxIndex]
@@ -70,21 +150,15 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
       if (e.key === 'Escape') setLightboxIndex(null);
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'ArrowRight') {
-        setLightboxIndex((prev) =>
-          prev === null ? null : (prev + 1) % visibleItems.length
-        );
+        stepLightbox(1);
       }
       if (e.key === 'ArrowLeft') {
-        setLightboxIndex((prev) =>
-          prev === null
-            ? null
-            : (prev - 1 + visibleItems.length) % visibleItems.length
-        );
+        stepLightbox(-1);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [lightboxIndex, visibleItems.length]);
+  }, [lightboxIndex, lightboxEligibleIndices]);
 
   return (
     <section id="gallery" className="py-14 sm:py-20 matte-forest-mid border-b border-[#F5F1E8]/10">
@@ -160,93 +234,201 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
           </div>
         </div>
 
+        {effectiveActiveTab !== 'all' && (
+          <div className="mt-6 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('all');
+                setLightboxIndex(null);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em] uppercase text-[#DFC388] hover:text-[#F5F1E8] transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              All Albums
+            </button>
+            <span className="text-xs text-[#C4D0C8]">
+              {visibleItems.length}{' '}
+              {effectiveActiveTab === 'videos'
+                ? visibleItems.length === 1
+                  ? 'video'
+                  : 'videos'
+                : visibleItems.length === 1
+                ? 'item'
+                : 'items'}
+            </span>
+          </div>
+        )}
+
         {visibleItems.length === 0 ? (
-          <div className="mt-8 rounded-2xl matte-blue-card border border-[#DFC388]/20 p-8 text-center">
+          <div className="mt-6 rounded-2xl matte-blue-card border border-[#DFC388]/20 p-8 text-center">
             <p className="font-serif text-xl font-semibold text-[#F5F1E8]">
               No {activeSectionLabel} cases added yet
             </p>
             <p className="mt-2 text-sm text-[#C4D0C8]">
               Consented clinical photographs and educational media for this section will be added soon.
             </p>
+            {effectiveActiveTab !== 'all' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('all');
+                  setLightboxIndex(null);
+                }}
+                className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#DFC388]/35 text-xs font-semibold text-[#DFC388] hover:bg-[#1D3A2A] transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                Back to All Albums
+              </button>
+            )}
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleItems.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setLightboxIndex(idx)}
-                className="group text-left rounded-2xl overflow-hidden matte-blue-card border border-[#DFC388]/20 hover:border-[#DFC388]/45 transition-colors"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0E1B2A]">
-                  {item.kind === 'before-after' &&
-                  item.beforeImageUrl &&
-                  item.afterImageUrl ? (
-                    <div className="w-full h-full grid grid-cols-2 gap-[1px] bg-[#DFC388]/30">
-                      <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
-                        <img
-                          src={item.beforeImageUrl}
-                          alt={`${item.title} — Before`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#0B1710]/85 text-[#F5F1E8] text-[10px] font-semibold tracking-[0.08em] uppercase">
-                          Before
-                        </span>
-                      </div>
-                      <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
-                        <img
-                          src={item.afterImageUrl}
-                          alt={`${item.title} — After`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                        <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/30 text-[#DFC388] text-[10px] font-semibold tracking-[0.08em] uppercase">
-                          After
-                        </span>
-                      </div>
-                    </div>
-                  ) : item.kind === 'uploaded-photo' && item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  ) : (
-                    <GalleryEditorialPlate
-                      artworkId={item.artworkId}
-                      title={item.title}
-                      categoryLabel={item.tabLabel}
-                      minimal
-                    />
-                  )}
-                  <span className="absolute bottom-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#0F2117]/85 border border-[#DFC388]/30 text-[#F5F1E8] opacity-0 group-hover:opacity-100 transition-opacity">
-                    {item.kind === 'tiktok-video' ? (
-                      <Play className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                    )}
-                  </span>
-                </div>
+          <div
+            className={
+              effectiveActiveTab === 'all'
+                ? 'mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5'
+                : 'mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+            }
+          >
+            {visibleItems.map((item, idx) => {
+              const isAlbumFolder = item.kind === 'editorial-plate';
+              const folderItems = isAlbumFolder
+                ? config.gallery.filter(
+                    (g) => g.tab === item.tab && g.kind !== 'editorial-plate'
+                  )
+                : [];
+              const isVideoFolder = item.tab === 'videos';
 
-                <div className="p-5">
-                  {(item.title.trim().toLowerCase() !== item.tabLabel.trim().toLowerCase() ||
-                    item.kind === 'before-after') && (
-                    <p className="text-xs font-medium text-[#DFC388]">
-                      {item.tabLabel}
-                      {item.kind === 'before-after' ? ' · Before & After' : ''}
-                    </p>
-                  )}
-                  <h3 className="mt-1 font-serif text-xl font-semibold text-[#F5F1E8]">
-                    {item.title}
-                  </h3>
-                  {item.caption && (
-                    <p className="mt-1.5 text-sm text-[#C4D0C8] line-clamp-2">{item.caption}</p>
-                  )}
-                </div>
-              </button>
-            ))}
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isAlbumFolder) {
+                      setActiveTab(item.tab);
+                      setLightboxIndex(null);
+                    } else {
+                      setLightboxIndex(idx);
+                    }
+                  }}
+                  aria-label={isAlbumFolder ? `Open ${item.title} folder` : item.title}
+                  className="group text-left rounded-2xl overflow-hidden matte-blue-card border border-[#DFC388]/20 hover:border-[#DFC388]/45 transition-colors"
+                >
+                  <div
+                    className={`relative w-full overflow-hidden bg-[#0E1B2A] ${
+                      isAlbumFolder ? 'aspect-[16/10]' : 'aspect-[4/3]'
+                    }`}
+                  >
+                    {item.kind === 'before-after' &&
+                    item.beforeImageUrl &&
+                    item.afterImageUrl ? (
+                      <div className="w-full h-full grid grid-cols-2 gap-[1px] bg-[#DFC388]/30">
+                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
+                          <img
+                            src={item.beforeImageUrl}
+                            alt={`${item.title} — Before`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#0B1710]/85 text-[#F5F1E8] text-[10px] font-semibold tracking-[0.08em] uppercase">
+                            Before
+                          </span>
+                        </div>
+                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
+                          <img
+                            src={item.afterImageUrl}
+                            alt={`${item.title} — After`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/30 text-[#DFC388] text-[10px] font-semibold tracking-[0.08em] uppercase">
+                            After
+                          </span>
+                        </div>
+                      </div>
+                    ) : item.kind === 'uploaded-photo' && item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : item.kind === 'tiktok-video' ? (
+                      <div className="relative w-full h-full matte-forest-deep flex flex-col items-center justify-center p-6 text-center">
+                        <span className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-[#0B1710]/85 border border-[#DFC388]/40 text-[#DFC388] transition-transform duration-300 group-hover:scale-105">
+                          <Play className="w-6 h-6 fill-current" aria-hidden="true" />
+                        </span>
+                        <span className="mt-3 text-xs font-semibold tracking-[0.08em] uppercase text-[#DFC388]">
+                          Watch Video
+                        </span>
+                        <span className="mt-1 text-xs text-[#C4D0C8] line-clamp-1">
+                          {item.title}
+                        </span>
+                      </div>
+                    ) : (
+                      <GalleryEditorialPlate
+                        artworkId={item.artworkId}
+                        title={item.title}
+                        categoryLabel={item.tabLabel}
+                        previewItems={folderItems}
+                        isVideoAlbum={isVideoFolder}
+                      />
+                    )}
+                    <span
+                      className={`absolute inline-flex items-center justify-center rounded-lg bg-[#0F2117]/85 border border-[#DFC388]/30 transition-opacity ${
+                        isAlbumFolder
+                          ? 'bottom-2.5 right-2.5 w-7 h-7 opacity-85 group-hover:opacity-100 text-[#DFC388]'
+                          : 'bottom-3 right-3 w-9 h-9 text-[#F5F1E8] opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      {isAlbumFolder ? (
+                        <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : item.kind === 'tiktok-video' ? (
+                        <Play className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </span>
+                  </div>
+
+                  <div className={isAlbumFolder ? 'p-3.5 sm:p-4' : 'p-5'}>
+                    {(item.title.trim().toLowerCase() !== item.tabLabel.trim().toLowerCase() ||
+                      item.kind === 'before-after') && (
+                      <p className="text-xs font-medium text-[#DFC388]">
+                        {item.tabLabel}
+                        {item.kind === 'before-after' ? ' · Before & After' : ''}
+                      </p>
+                    )}
+                    <h3
+                      className={`mt-0.5 font-serif font-semibold text-[#F5F1E8] ${
+                        isAlbumFolder ? 'text-base sm:text-lg' : 'text-xl mt-1'
+                      }`}
+                    >
+                      {item.title}
+                    </h3>
+                    {item.caption ? (
+                      <p className="mt-1 text-xs sm:text-sm text-[#C4D0C8] line-clamp-2">
+                        {item.caption}
+                      </p>
+                    ) : isAlbumFolder ? (
+                      <p className="mt-1 text-xs text-[#C4D0C8]">
+                        {folderItems.length > 0
+                          ? `${folderItems.length} ${
+                              isVideoFolder
+                                ? folderItems.length === 1
+                                  ? 'video'
+                                  : 'videos'
+                                : folderItems.length === 1
+                                ? 'photo'
+                                : 'photos'
+                            } · Explore`
+                          : 'Explore folder'}
+                      </p>
+                    ) : null}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -462,7 +644,10 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                   artworkId={activeItem.artworkId}
                   title={activeItem.title}
                   categoryLabel={activeItem.tabLabel}
-                  minimal
+                  previewItems={config.gallery.filter(
+                    (g) => g.tab === activeItem.tab && g.kind !== 'editorial-plate'
+                  )}
+                  isVideoAlbum={activeItem.tab === 'videos'}
                 />
               </div>
             )}
@@ -473,17 +658,11 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
               ) : (
                 <div />
               )}
-              {visibleItems.length > 1 && (
+              {lightboxEligibleIndices.length > 1 && (
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() =>
-                      setLightboxIndex((prev) =>
-                        prev === null
-                          ? 0
-                          : (prev - 1 + visibleItems.length) % visibleItems.length
-                      )
-                    }
+                    onClick={() => stepLightbox(-1)}
                     className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#F5F1E8]/20 text-[#F5F1E8] hover:bg-[#1D3A2A]"
                     aria-label="Previous item"
                   >
@@ -491,11 +670,7 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setLightboxIndex((prev) =>
-                        prev === null ? 0 : (prev + 1) % visibleItems.length
-                      )
-                    }
+                    onClick={() => stepLightbox(1)}
                     className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#F5F1E8]/20 text-[#F5F1E8] hover:bg-[#1D3A2A]"
                     aria-label="Next item"
                   >

@@ -1,4 +1,6 @@
 import React from 'react';
+import {Film, FolderOpen, Image as ImageIcon, Images, Play, Video} from 'lucide-react';
+import {GalleryEntry} from '../data/clinicData';
 
 export function ClinicCrest({className = 'w-11 h-11'}: {className?: string}) {
   return (
@@ -498,107 +500,184 @@ export function ServiceLineIcon({
   }
 }
 
+type CollageTile =
+  | {type: 'image'; src: string; alt: string; badge?: string}
+  | {type: 'video'; title: string};
+
+function buildCollageTiles(items: GalleryEntry[]): CollageTile[] {
+  const tiles: CollageTile[] = [];
+  for (const entry of items) {
+    if (entry.kind === 'uploaded-photo' && entry.imageUrl) {
+      tiles.push({type: 'image', src: entry.imageUrl, alt: entry.title});
+    } else if (entry.kind === 'before-after') {
+      if (entry.beforeImageUrl) {
+        tiles.push({
+          type: 'image',
+          src: entry.beforeImageUrl,
+          alt: `${entry.title} — Before`,
+          badge: 'Before',
+        });
+      }
+      if (entry.afterImageUrl) {
+        tiles.push({
+          type: 'image',
+          src: entry.afterImageUrl,
+          alt: `${entry.title} — After`,
+          badge: 'After',
+        });
+      }
+    } else if (entry.kind === 'tiktok-video') {
+      tiles.push({type: 'video', title: entry.title});
+    }
+    if (tiles.length >= 4) break;
+  }
+  return tiles.slice(0, 4);
+}
+
 export function GalleryEditorialPlate({
   artworkId = 'rhinoplasty',
   title,
   categoryLabel,
-  minimal = false,
+  previewItems = [],
+  isVideoAlbum = false,
 }: {
   artworkId?: 'rhinoplasty' | 'ent' | 'clinical';
   title: string;
   categoryLabel: string;
   minimal?: boolean;
+  previewItems?: GalleryEntry[];
+  isVideoAlbum?: boolean;
 }) {
-  return (
-    <div className="relative w-full h-full matte-forest-deep text-[#F5F1E8] flex flex-col justify-between p-6 overflow-hidden">
-      <svg
-        viewBox="0 0 400 280"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className={`absolute inset-0 w-full h-full pointer-events-none ${
-          minimal ? 'opacity-65' : 'opacity-25'
-        }`}
-        aria-hidden="true"
+  const isVideo = isVideoAlbum || artworkId === 'clinical';
+  const tiles = buildCollageTiles(previewItems);
+  const itemCount = previewItems.length;
+  const countLabel =
+    itemCount > 0
+      ? `${itemCount} ${
+          isVideo ? (itemCount === 1 ? 'video' : 'videos') : itemCount === 1 ? 'item' : 'items'
+        }`
+      : isVideo
+      ? 'Video Album'
+      : 'Photo Album';
+
+  const renderTile = (tile: CollageTile, idx: number, extraClass = '') => {
+    if (tile.type === 'image') {
+      return (
+        <div
+          key={idx}
+          className={`relative overflow-hidden rounded-[4px] bg-[#0F2117] border border-[#DFC388]/15 ${extraClass}`}
+        >
+          <img
+            src={tile.src}
+            alt={tile.alt}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          />
+          {tile.badge && (
+            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#0B1710]/85 border border-[#DFC388]/25 text-[#DFC388] text-[9px] font-semibold tracking-[0.06em] uppercase">
+              {tile.badge}
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        key={idx}
+        className={`relative overflow-hidden rounded-[4px] bg-gradient-to-br from-[#162E21] to-[#0D1C14] border border-[#DFC388]/25 flex flex-col items-center justify-center p-2 text-center ${extraClass}`}
       >
-        <rect x="18" y="18" width="364" height="244" rx="12" stroke="#B69149" strokeWidth="1" />
-        <line
-          x1="18"
-          y1="68"
-          x2="382"
-          y2="68"
-          stroke="#FAF7F0"
-          strokeOpacity="0.2"
-          strokeWidth="0.75"
-        />
-        {artworkId === 'clinical' && (
-          <>
-            <circle cx="200" cy="155" r="64" stroke="#B69149" strokeWidth="1.4" />
-            <circle
-              cx="200"
-              cy="155"
-              r="42"
-              stroke="#FAF7F0"
-              strokeDasharray="3 4"
-              strokeWidth="1.1"
-            />
-            <path d="M170 155H230M200 125V185" stroke="#B69149" strokeWidth="1.3" />
-          </>
-        )}
-        {artworkId === 'rhinoplasty' && (
-          <g transform="translate(103.3 72.5) scale(4.8)">
-            <path
-              d="M14.05 4.05C13.9 7.2 14.3 9.4 16.3 12.2C18.8 15.8 22.8 21 25.8 25.2C27.6 27.8 28 29.8 26.8 31.5C25.5 32.8 22.3 32.5 20.1 35.8"
-              stroke="#B69149"
-              strokeWidth="0.333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M16.4 34C17.3 32.4 20.4 30.8 21.9 31.7"
-              stroke="#B69149"
-              strokeWidth="0.333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M12.6 32.1C12.3 32.9 12.6 34.1 14.2 34.8"
-              stroke="#B69149"
-              strokeWidth="0.333"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </g>
-        )}
-        {artworkId === 'ent' && (
-          <>
-            <path
-              d="M155 150C155 114 180 92 212 92C244 92 266 116 266 148C266 178 242 194 228 214C218 228 216 244 194 244C176 244 164 230 164 212"
-              stroke="#B69149"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <circle cx="205" cy="148" r="22" stroke="#FAF7F0" strokeWidth="1.1" />
-          </>
-        )}
-      </svg>
+        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#0B1710]/80 border border-[#DFC388]/40 text-[#DFC388]">
+          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+        </span>
+        <span className="mt-1.5 text-[10px] font-medium text-[#F5F1E8]/85 line-clamp-1">
+          {tile.title}
+        </span>
+      </div>
+    );
+  };
 
-      {!minimal && (
-        <>
-          <div className="relative z-10 flex items-center justify-between text-[11px] tracking-[0.14em] uppercase text-[#D8C393]">
-            <span>{categoryLabel}</span>
-            <span>Clinic Archive</span>
-          </div>
+  return (
+    <div className="relative w-full h-full matte-forest-deep text-[#F5F1E8] flex flex-col p-2.5 sm:p-3 overflow-hidden select-none">
+      {/* Folder tab strip */}
+      <div className="relative z-10 flex items-end justify-between gap-2">
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-t-md bg-[#162D20] border border-b-0 border-[#DFC388]/35 text-[#DFC388]">
+          <FolderOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span className="text-[9px] font-semibold tracking-[0.1em] uppercase truncate max-w-[120px]">
+            {categoryLabel || title}
+          </span>
+        </div>
+        <span className="pb-0.5 text-[10px] font-medium text-[#C4D0C8] shrink-0">
+          {countLabel}
+        </span>
+      </div>
 
-          <div className="relative z-10 mt-auto pt-12">
-            <p className="font-serif text-xl sm:text-2xl font-medium leading-snug text-[#FAF7F0]">
-              {title}
-            </p>
-            <p className="mt-1.5 text-xs text-[#FAF7F0]/70">
-              Padmashree Hospital · New Road, Pokhara
-            </p>
+      {/* Folder body with album collage thumbnail */}
+      <div className="relative z-10 flex-1 min-h-0 rounded-b-lg rounded-tr-lg border border-[#DFC388]/30 bg-[#0B1710]/90 p-1 overflow-hidden">
+        {tiles.length >= 4 ? (
+          <div className="grid grid-cols-2 grid-rows-2 gap-1 w-full h-full">
+            {tiles.map((tile, idx) => renderTile(tile, idx))}
           </div>
-        </>
-      )}
+        ) : tiles.length === 3 ? (
+          <div className="grid grid-cols-2 grid-rows-2 gap-1 w-full h-full">
+            {renderTile(tiles[0], 0, 'row-span-2')}
+            {renderTile(tiles[1], 1)}
+            {renderTile(tiles[2], 2)}
+          </div>
+        ) : tiles.length === 2 ? (
+          <div className="grid grid-cols-2 gap-1 w-full h-full">
+            {renderTile(tiles[0], 0)}
+            {renderTile(tiles[1], 1)}
+          </div>
+        ) : tiles.length === 1 ? (
+          <div className="grid grid-cols-3 grid-rows-2 gap-1 w-full h-full">
+            {renderTile(tiles[0], 0, 'col-span-2 row-span-2')}
+            <div className="rounded-[4px] bg-[#13261C] border border-[#DFC388]/20 flex items-center justify-center">
+              {isVideo ? (
+                <Film className="w-3.5 h-3.5 text-[#DFC388]/55" aria-hidden="true" />
+              ) : (
+                <ImageIcon className="w-3.5 h-3.5 text-[#DFC388]/55" aria-hidden="true" />
+              )}
+            </div>
+            <div className="rounded-[4px] bg-[#102118] border border-[#DFC388]/15 flex items-center justify-center">
+              {isVideo ? (
+                <Video className="w-3.5 h-3.5 text-[#DFC388]/45" aria-hidden="true" />
+              ) : (
+                <Images className="w-3.5 h-3.5 text-[#DFC388]/45" aria-hidden="true" />
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-5 grid-rows-2 gap-1 w-full h-full">
+            <div className="col-span-3 row-span-2 rounded-[4px] bg-gradient-to-br from-[#173022] to-[#0E1E15] border border-[#DFC388]/25 flex flex-col items-center justify-center gap-1.5 p-2 text-center">
+              <div className="w-8 h-8 rounded-lg bg-[#0B1710]/85 border border-[#DFC388]/35 flex items-center justify-center text-[#DFC388] transition-transform duration-300 group-hover:scale-105">
+                {isVideo ? (
+                  <Film className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <FolderOpen className="w-4 h-4" aria-hidden="true" />
+                )}
+              </div>
+              <span className="text-[10px] font-medium text-[#D8C393] tracking-[0.03em] line-clamp-1">
+                {title}
+              </span>
+            </div>
+            <div className="col-span-2 rounded-[4px] bg-[#12251B] border border-[#DFC388]/20 flex items-center justify-center">
+              {isVideo ? (
+                <Play className="w-3.5 h-3.5 text-[#DFC388]/65" aria-hidden="true" />
+              ) : (
+                <ImageIcon className="w-3.5 h-3.5 text-[#DFC388]/60" aria-hidden="true" />
+              )}
+            </div>
+            <div className="col-span-2 rounded-[4px] bg-[#0F2017] border border-[#DFC388]/15 flex items-center justify-center">
+              {isVideo ? (
+                <Video className="w-3.5 h-3.5 text-[#DFC388]/50" aria-hidden="true" />
+              ) : (
+                <Images className="w-3.5 h-3.5 text-[#DFC388]/50" aria-hidden="true" />
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
