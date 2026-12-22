@@ -60,6 +60,7 @@ export default function App() {
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
 
   const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminRouteRequested());
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
   const [adminInitialTab, setAdminInitialTab] = useState<
     'profile' | 'services' | 'photographs' | 'videos' | 'announcements' | 'contact'
   >(() => (window.location.hash === '#admin-contact' ? 'contact' : 'profile'));
@@ -96,6 +97,7 @@ export default function App() {
           );
         } else {
           setIsCloudAdmin(true);
+          setAdminUnlocked(true);
           unlockOwnerSession();
         }
       })
@@ -153,9 +155,11 @@ export default function App() {
     const handleHashChange = () => {
       if (window.location.hash === '#admin') {
         setAdminInitialTab('profile');
+        setAdminUnlocked(false);
         setAdminOpen(true);
       } else if (window.location.hash === '#admin-contact') {
         setAdminInitialTab('contact');
+        setAdminUnlocked(false);
         setAdminOpen(true);
       }
     };
@@ -442,6 +446,7 @@ export default function App() {
       debounceTimerRef.current = null;
       void syncConfigNow(latestConfigRef.current, latestHiddenIdsRef.current);
     }
+    setAdminUnlocked(false);
     setAdminOpen(false);
     clearAdminUrl();
   };
@@ -452,6 +457,7 @@ export default function App() {
       debounceTimerRef.current = null;
     }
     lockOwnerSession();
+    setAdminUnlocked(false);
     setIsCloudAdmin(false);
     setAdminOpen(false);
     clearAdminUrl();
@@ -459,7 +465,7 @@ export default function App() {
   };
 
   if (adminOpen) {
-    if (!isCloudAdmin) {
+    if (!isCloudAdmin || !adminUnlocked) {
       return (
         <AdminLockScreen
           clinicName={config.contact.clinicName}
@@ -469,6 +475,7 @@ export default function App() {
             if (viaGoogle) {
               unlockOwnerSession();
               setIsCloudAdmin(true);
+              setAdminUnlocked(true);
             }
           }}
           onCancel={handleCloseAdmin}
@@ -561,6 +568,7 @@ export default function App() {
             isCloudAdmin
               ? () => {
                   setAdminInitialTab('contact');
+                  setAdminUnlocked(false);
                   setAdminOpen(true);
                 }
               : undefined
@@ -604,6 +612,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setAdminInitialTab('profile');
+                setAdminUnlocked(false);
                 setAdminOpen(true);
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#DFC388]/25 text-[11px] text-[#DFC388]/90 hover:text-[#DFC388] hover:bg-[#1D3A2A] transition-colors"

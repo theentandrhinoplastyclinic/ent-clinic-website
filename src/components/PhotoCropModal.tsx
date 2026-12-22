@@ -3,6 +3,8 @@ import {
   Check,
   Crop,
   FlipHorizontal2,
+  Maximize2,
+  Move,
   RotateCcw,
   RotateCw,
   Stamp,
@@ -21,7 +23,19 @@ interface CropRect {
   h: number; // normalized 0..1
 }
 
-type DragMode = 'move' | 'nw' | 'ne' | 'sw' | 'se' | null;
+type DragMode =
+  | 'move'
+  | 'nw'
+  | 'n'
+  | 'ne'
+  | 'e'
+  | 'se'
+  | 's'
+  | 'sw'
+  | 'w'
+  | null;
+
+const FULL_CROP: CropRect = {x: 0, y: 0, w: 1, h: 1};
 
 const ASPECT_VALUES: Record<CropAspectOption, number | null> = {
   free: null,
@@ -37,15 +51,17 @@ function clamp(val: number, min: number, max: number): number {
 
 export function PhotoCropModal({
   imageSrc,
-  title = 'Edit & Crop Photograph',
+  title = 'Edit Photograph',
   defaultAspect = 'free',
-  defaultWatermarkEnabled = true,
+  defaultCropEnabled = false,
+  defaultWatermarkEnabled = false,
   onCancel,
   onApply,
 }: {
   imageSrc: string;
   title?: string;
   defaultAspect?: CropAspectOption;
+  defaultCropEnabled?: boolean;
   defaultWatermarkEnabled?: boolean;
   onCancel: () => void;
   onApply: (editedDataUrl: string) => void;
@@ -56,8 +72,10 @@ export function PhotoCropModal({
   const [flipH, setFlipH] = useState(false);
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
+  const [cropEnabled, setCropEnabled] = useState<boolean>(defaultCropEnabled);
   const [aspect, setAspect] = useState<CropAspectOption>(defaultAspect);
-  const [crop, setCrop] = useState<CropRect>({x: 0.05, y: 0.05, w: 0.9, h: 0.9});
+  const [crop, setCrop] = useState<CropRect>(FULL_CROP);
+  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [wmEnabled, setWmEnabled] = useState<boolean>(defaultWatermarkEnabled);
   const [wmPos, setWmPos] = useState<{x: number; y: number}>({x: 0.84, y: 0.8});
   const [wmSize, setWmSize] = useState<number>(24);
@@ -65,7 +83,7 @@ export function PhotoCropModal({
   const [applying, setApplying] = useState(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const cropBoxRef = useRef<HTMLDivElement | null>(null);
+  const frameBoxRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
     mode: DragMode;
     startClientX: number;
@@ -107,6 +125,14 @@ export function PhotoCropModal({
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
   const getTransformedDims = useCallback(() => {
     if (!loadedImg) return {w: 400, h: 300};
     const swapped = rotation === 90 || rotation === 270;
@@ -116,9 +142,9 @@ export function PhotoCropModal({
     };
   }, [loadedImg, rotation]);
 
-  // Fit crop rectangle when aspect ratio or orientation changes
+  // Fit crop rectangle inside full transformed image when aspect ratio changes
   const snapCropToAspect = useCallback(
-    (nextAspect: CropAspectOption, base: CropRect = {x: 0.05, y: 0.05, w: 0.9, h: 0.9}): CropRect => {
+    (nextAspect: CropAspectOption, base: CropRect = FULL_CROP): CropRect => {
       const ratio = ASPECT_VALUES[nextAspect];
       if (!ratio) return base;
       const {w: imgW, h: imgH} = getTransformedDims();
@@ -128,12 +154,12 @@ export function PhotoCropModal({
 
       let nextW = base.w;
       let nextH = nextW / normRatio;
-      if (nextH > 0.92) {
-        nextH = 0.92;
+      if (nextH > 1) {
+        nextH = 1;
         nextW = nextH * normRatio;
       }
-      if (nextW > 0.92) {
-        nextW = 0.92;
+      if (nextW > 1) {
+        nextW = 1;
         nextH = nextW / normRatio;
       }
       const centerX = base.x + base.w / 2;
@@ -145,17 +171,19 @@ export function PhotoCropModal({
     [getTransformedDims]
   );
 
+  // Re-snap when orientation changes while crop is active and locked to a ratio
   useEffect(() => {
-    if (!loadedImg) return;
+    if (!loadedImg || !cropEnabled) return;
+    if (aspect === 'free') return;
     setCrop((prev) => snapCropToAspect(aspect, prev));
-  }, [loadedImg, aspect, rotation, snapCropToAspect]);
+  }, [loadedImg, rotation, aspect, cropEnabled, snapCropToAspect]);
 
   // Render preview canvas whenever image/transforms change
   useEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas || !loadedImg) return;
     const {w, h} = getTransformedDims();
-    const maxPreview = 900;
+    const maxPreview = 1000;
     const scale = Math.min(1, maxPreview / Math.max(w, h));
     const cw = Math.max(1, Math.round(w * scale));
     const ch = Math.max(1, Math.round(h * scale));
@@ -170,15 +198,50 @@ export function PhotoCropModal({
     ctx.translate(cw / 2, ch / 2);
     ctx.rotate((rotation * Math.PI) / 180);
     ctx.scale(flipH ? -1 : 1, 1);
-    const drawW =
-      rotation === 90 || rotation === 270 ? ch : cw;
-    const drawH =
-      rotation === 90 || rotation === 270 ? cw : ch;
+    const drawW = rotation === 90 || rotation === 270 ? ch : cw;
+    const drawH = rotation === 90 || rotation === 270 ? cw : ch;
     ctx.drawImage(loadedImg, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
   }, [loadedImg, rotation, flipH, brightness, contrast, getTransformedDims]);
 
+  const handleToggleCrop = (enabled: boolean) => {
+    setCropEnabled(enabled);
+    if (enabled) {
+      setCrop((prev) =>
+        aspect === 'free' ? prev : snapCropToAspect(aspect, FULL_CROP)
+      );
+    }
+  };
+
+  const handleSelectAspect = (nextAspect: CropAspectOption) => {
+    setAspect(nextAspect);
+    if (!cropEnabled) {
+      setCropEnabled(true);
+      setCrop(
+        nextAspect === 'free'
+          ? FULL_CROP
+          : snapCropToAspect(nextAspect, FULL_CROP)
+      );
+    } else if (nextAspect !== 'free') {
+      setCrop((prev) => snapCropToAspect(nextAspect, prev));
+    }
+  };
+
+  const handleFullFrame = () => {
+    setAspect('free');
+    setCrop(FULL_CROP);
+  };
+
+  const handleCenterCrop = () => {
+    setCrop((prev) => ({
+      ...prev,
+      x: (1 - prev.w) / 2,
+      y: (1 - prev.h) / 2,
+    }));
+  };
+
   const startDrag = (mode: DragMode, e: React.PointerEvent<HTMLElement>) => {
+    if (!cropEnabled) return;
     e.preventDefault();
     e.stopPropagation();
     const canvas = previewCanvasRef.current;
@@ -187,6 +250,7 @@ export function PhotoCropModal({
     if (rect.width <= 0 || rect.height <= 0) return;
 
     e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDraggingCrop(true);
     dragStateRef.current = {
       mode,
       startClientX: e.clientX,
@@ -203,7 +267,7 @@ export function PhotoCropModal({
     const dx = (e.clientX - drag.startClientX) / drag.boundsW;
     const dy = (e.clientY - drag.startClientY) / drag.boundsH;
     const s = drag.startCrop;
-    const minSize = 0.12;
+    const minSize = 0.08;
     const ratio = ASPECT_VALUES[aspect];
     const {w: imgW, h: imgH} = getTransformedDims();
     const normRatio = ratio ? ratio / (imgW / Math.max(1, imgH)) : null;
@@ -223,49 +287,98 @@ export function PhotoCropModal({
     let right = s.x + s.w;
     let bottom = s.y + s.h;
 
-    if (drag.mode === 'nw' || drag.mode === 'sw') {
-      left = clamp(s.x + dx, 0, right - minSize);
-    }
-    if (drag.mode === 'ne' || drag.mode === 'se') {
-      right = clamp(s.x + s.w + dx, left + minSize, 1);
-    }
-    if (drag.mode === 'nw' || drag.mode === 'ne') {
-      top = clamp(s.y + dy, 0, bottom - minSize);
-    }
-    if (drag.mode === 'sw' || drag.mode === 'se') {
-      bottom = clamp(s.y + s.h + dy, top + minSize, 1);
-    }
+    const movesLeft =
+      drag.mode === 'w' || drag.mode === 'nw' || drag.mode === 'sw';
+    const movesRight =
+      drag.mode === 'e' || drag.mode === 'ne' || drag.mode === 'se';
+    const movesTop =
+      drag.mode === 'n' || drag.mode === 'nw' || drag.mode === 'ne';
+    const movesBottom =
+      drag.mode === 's' || drag.mode === 'sw' || drag.mode === 'se';
+
+    if (movesLeft) left = clamp(s.x + dx, 0, right - minSize);
+    if (movesRight) right = clamp(s.x + s.w + dx, left + minSize, 1);
+    if (movesTop) top = clamp(s.y + dy, 0, bottom - minSize);
+    if (movesBottom) bottom = clamp(s.y + s.h + dy, top + minSize, 1);
 
     let nextW = right - left;
     let nextH = bottom - top;
 
     if (normRatio) {
-      nextH = nextW / normRatio;
-      if (drag.mode === 'nw' || drag.mode === 'ne') {
-        top = bottom - nextH;
+      if (drag.mode === 'w' || drag.mode === 'e') {
+        // Sideways edge drag with locked ratio: adjust height symmetrically around center
+        nextH = nextW / normRatio;
+        if (nextH > 1) {
+          nextH = 1;
+          nextW = nextH * normRatio;
+          if (drag.mode === 'w') left = right - nextW;
+          else right = left + nextW;
+        }
+        const midY = s.y + s.h / 2;
+        top = midY - nextH / 2;
+        bottom = midY + nextH / 2;
         if (top < 0) {
           top = 0;
-          nextH = bottom;
-          nextW = nextH * normRatio;
-          if (drag.mode === 'nw') left = right - nextW;
+          bottom = nextH;
+        } else if (bottom > 1) {
+          bottom = 1;
+          top = 1 - nextH;
+        }
+      } else if (drag.mode === 'n' || drag.mode === 's') {
+        // Vertical edge drag with locked ratio: adjust width symmetrically around center
+        nextW = nextH * normRatio;
+        if (nextW > 1) {
+          nextW = 1;
+          nextH = nextW / normRatio;
+          if (drag.mode === 'n') top = bottom - nextH;
+          else bottom = top + nextH;
+        }
+        const midX = s.x + s.w / 2;
+        left = midX - nextW / 2;
+        right = midX + nextW / 2;
+        if (left < 0) {
+          left = 0;
+          right = nextW;
+        } else if (right > 1) {
+          right = 1;
+          left = 1 - nextW;
         }
       } else {
-        if (top + nextH > 1) {
-          nextH = 1 - top;
-          nextW = nextH * normRatio;
-          if (drag.mode === 'sw') left = right - nextW;
+        // Diagonal corner drag with locked ratio: keep opposite corner anchored
+        nextH = nextW / normRatio;
+        if (drag.mode === 'nw' || drag.mode === 'ne') {
+          top = bottom - nextH;
+          if (top < 0) {
+            top = 0;
+            nextH = bottom;
+            nextW = nextH * normRatio;
+            if (drag.mode === 'nw') left = right - nextW;
+            else right = left + nextW;
+          }
+        } else {
+          bottom = top + nextH;
+          if (bottom > 1) {
+            bottom = 1;
+            nextH = 1 - top;
+            nextW = nextH * normRatio;
+            if (drag.mode === 'sw') left = right - nextW;
+            else right = left + nextW;
+          }
         }
-      }
-      if (left < 0) {
-        left = 0;
-        nextW = right;
-        nextH = nextW / normRatio;
-        if (drag.mode === 'nw' || drag.mode === 'ne') top = bottom - nextH;
-      }
-      if (left + nextW > 1) {
-        nextW = 1 - left;
-        nextH = nextW / normRatio;
-        if (drag.mode === 'nw' || drag.mode === 'ne') top = bottom - nextH;
+        if (left < 0) {
+          left = 0;
+          nextW = right;
+          nextH = nextW / normRatio;
+          if (drag.mode === 'nw' || drag.mode === 'ne') top = bottom - nextH;
+          else bottom = top + nextH;
+        }
+        if (right > 1) {
+          right = 1;
+          nextW = 1 - left;
+          nextH = nextW / normRatio;
+          if (drag.mode === 'nw' || drag.mode === 'ne') top = bottom - nextH;
+          else bottom = top + nextH;
+        }
       }
       if (nextW < minSize || nextH < minSize) return;
     }
@@ -281,6 +394,7 @@ export function PhotoCropModal({
   const endDrag = (e: React.PointerEvent<HTMLElement>) => {
     if (dragStateRef.current) {
       dragStateRef.current = null;
+      setIsDraggingCrop(false);
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -290,7 +404,7 @@ export function PhotoCropModal({
   const startWmDrag = (e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    const box = cropBoxRef.current;
+    const box = frameBoxRef.current;
     if (!box) return;
     const rect = box.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -332,20 +446,45 @@ export function PhotoCropModal({
     setFlipH(false);
     setBrightness(100);
     setContrast(100);
+    setCropEnabled(defaultCropEnabled);
     setAspect(defaultAspect);
-    setCrop(snapCropToAspect(defaultAspect, {x: 0.05, y: 0.05, w: 0.9, h: 0.9}));
+    setCrop(
+      defaultCropEnabled && defaultAspect !== 'free'
+        ? snapCropToAspect(defaultAspect, FULL_CROP)
+        : FULL_CROP
+    );
     setWmEnabled(defaultWatermarkEnabled);
     setWmPos({x: 0.84, y: 0.8});
     setWmSize(24);
     setWmOpacity(85);
   };
 
+  const activeCrop = cropEnabled ? crop : FULL_CROP;
+  const dims = getTransformedDims();
+  const outEstW = Math.max(16, Math.round(activeCrop.w * dims.w));
+  const outEstH = Math.max(16, Math.round(activeCrop.h * dims.h));
+
+  const isCropModified =
+    cropEnabled &&
+    (crop.x > 0.002 ||
+      crop.y > 0.002 ||
+      crop.w < 0.998 ||
+      crop.h < 0.998);
+  const isImageAdjusted =
+    rotation !== 0 || flipH || brightness !== 100 || contrast !== 100;
+  const hasAnyEdits = isCropModified || wmEnabled || isImageAdjusted;
+
   const handleApplyCrop = () => {
     if (!loadedImg || applying) return;
+    // Skip unnecessary canvas re-encoding when no edits are applied
+    if (!hasAnyEdits) {
+      onApply(imageSrc);
+      return;
+    }
+
     setApplying(true);
     try {
       const {w: fullW, h: fullH} = getTransformedDims();
-      // Draw full transformed image to offscreen canvas
       const workCanvas = document.createElement('canvas');
       workCanvas.width = fullW;
       workCanvas.height = fullH;
@@ -362,10 +501,10 @@ export function PhotoCropModal({
       workCtx.drawImage(loadedImg, -drawW / 2, -drawH / 2, drawW, drawH);
       workCtx.restore();
 
-      const sx = Math.round(crop.x * fullW);
-      const sy = Math.round(crop.y * fullH);
-      const sw = Math.max(16, Math.round(crop.w * fullW));
-      const sh = Math.max(16, Math.round(crop.h * fullH));
+      const sx = Math.round(activeCrop.x * fullW);
+      const sy = Math.round(activeCrop.y * fullH);
+      const sw = Math.max(16, Math.round(activeCrop.w * fullW));
+      const sh = Math.max(16, Math.round(activeCrop.h * fullH));
 
       const maxOut = 1400;
       const outScale = Math.min(1, maxOut / Math.max(sw, sh));
@@ -401,80 +540,140 @@ export function PhotoCropModal({
     }
   };
 
+  const applyLabel = applying
+    ? 'Applying...'
+    : isCropModified && wmEnabled
+    ? 'Apply Crop & Watermark'
+    : isCropModified
+    ? 'Apply Crop & Edits'
+    : wmEnabled
+    ? 'Apply Watermark & Edits'
+    : isImageAdjusted
+    ? 'Apply Edits'
+    : 'Use Photo As-Is';
+
+  const helperText = cropEnabled
+    ? wmEnabled
+      ? 'Drag side bars or corners to crop, drag inside to reframe, and drag the logo to position.'
+      : 'Drag left/right/top/bottom edges or corners to crop, and drag inside to reframe.'
+    : wmEnabled
+    ? 'Full photo kept uncropped. Drag the clinic logo anywhere on the photo.'
+    : 'Crop and watermark are both optional — enable either below or click Use Photo As-Is.';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 bg-[#06100A]/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#06100A]/92 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-3xl rounded-2xl matte-forest-card border border-[#DFC388]/35 overflow-hidden my-auto">
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#F5F1E8]/12 matte-forest">
-          <div className="flex items-center gap-2 text-[#F5F1E8]">
-            <Crop className="w-4 h-4 text-[#DFC388]" />
-            <h3 className="font-serif text-lg sm:text-xl font-semibold">{title}</h3>
+      <div className="w-full max-w-4xl rounded-2xl matte-forest-card border border-[#DFC388]/35 overflow-hidden my-auto flex flex-col max-h-[95vh]">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-[#F5F1E8]/12 matte-forest shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Crop className="w-4 h-4 text-[#DFC388] shrink-0" />
+            <h3 className="font-serif text-base sm:text-xl font-semibold text-[#F5F1E8] truncate">
+              {title}
+            </h3>
           </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close photo editor"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#F5F1E8]/20 text-[#F5F1E8] hover:bg-[#1D3A2A]"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {loadedImg && (
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0F2117] border border-[#F5F1E8]/12 text-[11px] tabular-nums text-[#C4D0C8]">
+                {cropEnabled ? 'Crop' : 'Full'} · {outEstW} × {outEstH} px
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Close photo editor"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#F5F1E8]/20 text-[#F5F1E8] hover:bg-[#1D3A2A]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4">
-          {/* Interactive Crop Viewport */}
-          <div className="relative rounded-xl bg-[#07120B] border border-[#DFC388]/20 p-3 flex items-center justify-center min-h-[260px] max-h-[52vh] overflow-hidden">
+        {/* Scrollable body */}
+        <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto">
+          {/* Interactive Framing Stage (generous padding so edge/corner handles never clip) */}
+          <div className="relative rounded-xl bg-[#07120B] border border-[#DFC388]/20 p-6 sm:p-7 flex items-center justify-center min-h-[250px] overflow-hidden">
             {!loadedImg ? (
               <span className="text-xs text-[#C4D0C8]">Loading photograph...</span>
             ) : (
-              <div className="relative inline-block max-w-full max-h-[46vh] select-none touch-none">
+              <div className="relative inline-block max-w-full select-none touch-none leading-none">
                 <canvas
                   ref={previewCanvasRef}
-                  className="block max-w-full max-h-[46vh] w-auto h-auto rounded"
+                  className="block max-w-full max-h-[48vh] w-auto h-auto rounded-sm"
                 />
 
-                {/* Darkened outer mask around crop box */}
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background: 'rgba(6, 16, 10, 0.58)',
-                    clipPath: `polygon(
-                      0% 0%, 100% 0%, 100% 100%, 0% 100%,
-                      0% ${crop.y * 100}%,
-                      ${crop.x * 100}% ${crop.y * 100}%,
-                      ${crop.x * 100}% ${(crop.y + crop.h) * 100}%,
-                      ${(crop.x + crop.w) * 100}% ${(crop.y + crop.h) * 100}%,
-                      ${(crop.x + crop.w) * 100}% ${crop.y * 100}%,
-                      0% ${crop.y * 100}%
-                    )`,
-                  }}
-                />
+                {/* Exact 4-part darkened mask when cropping is enabled (zero seam, handles never clipped) */}
+                {cropEnabled && (
+                  <div className="absolute inset-0 pointer-events-none">
+                    <div
+                      className="absolute inset-x-0 top-0 bg-[#050E09]/68"
+                      style={{height: `${crop.y * 100}%`}}
+                    />
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-[#050E09]/68"
+                      style={{height: `${(1 - (crop.y + crop.h)) * 100}%`}}
+                    />
+                    <div
+                      className="absolute left-0 bg-[#050E09]/68"
+                      style={{
+                        top: `${crop.y * 100}%`,
+                        height: `${crop.h * 100}%`,
+                        width: `${crop.x * 100}%`,
+                      }}
+                    />
+                    <div
+                      className="absolute right-0 bg-[#050E09]/68"
+                      style={{
+                        top: `${crop.y * 100}%`,
+                        height: `${crop.h * 100}%`,
+                        width: `${(1 - (crop.x + crop.w)) * 100}%`,
+                      }}
+                    />
+                  </div>
+                )}
 
-                {/* Draggable Crop Box */}
+                {/* Active Frame Box (Full photo when crop is off, interactive crop frame when on) */}
                 <div
-                  ref={cropBoxRef}
-                  onPointerDown={(e) => startDrag('move', e)}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={endDrag}
-                  onPointerCancel={endDrag}
+                  ref={frameBoxRef}
+                  onPointerDown={
+                    cropEnabled ? (e) => startDrag('move', e) : undefined
+                  }
+                  onPointerMove={cropEnabled ? handlePointerMove : undefined}
+                  onPointerUp={cropEnabled ? endDrag : undefined}
+                  onPointerCancel={cropEnabled ? endDrag : undefined}
                   style={{
-                    left: `${crop.x * 100}%`,
-                    top: `${crop.y * 100}%`,
-                    width: `${crop.w * 100}%`,
-                    height: `${crop.h * 100}%`,
+                    left: `${activeCrop.x * 100}%`,
+                    top: `${activeCrop.y * 100}%`,
+                    width: `${activeCrop.w * 100}%`,
+                    height: `${activeCrop.h * 100}%`,
                   }}
-                  className="absolute border-2 border-[#DFC388] cursor-move touch-none"
+                  className={
+                    cropEnabled
+                      ? 'absolute border border-[#DFC388] cursor-move touch-none'
+                      : 'absolute pointer-events-none'
+                  }
                 >
-                  {/* Rule of thirds guide */}
-                  <div className="absolute inset-x-0 top-1/3 h-px bg-[#F5F1E8]/25 pointer-events-none" />
-                  <div className="absolute inset-x-0 top-2/3 h-px bg-[#F5F1E8]/25 pointer-events-none" />
-                  <div className="absolute inset-y-0 left-1/3 w-px bg-[#F5F1E8]/25 pointer-events-none" />
-                  <div className="absolute inset-y-0 left-2/3 w-px bg-[#F5F1E8]/25 pointer-events-none" />
+                  {/* Framing guides */}
+                  {cropEnabled && (
+                    <>
+                      <div className="absolute inset-x-0 top-1/3 h-px bg-[#F5F1E8]/28 pointer-events-none" />
+                      <div className="absolute inset-x-0 top-2/3 h-px bg-[#F5F1E8]/28 pointer-events-none" />
+                      <div className="absolute inset-y-0 left-1/3 w-px bg-[#F5F1E8]/28 pointer-events-none" />
+                      <div className="absolute inset-y-0 left-2/3 w-px bg-[#F5F1E8]/28 pointer-events-none" />
+                      {isDraggingCrop && (
+                        <>
+                          <div className="absolute inset-x-0 top-1/2 h-px bg-[#DFC388]/45 pointer-events-none" />
+                          <div className="absolute inset-y-0 left-1/2 w-px bg-[#DFC388]/45 pointer-events-none" />
+                        </>
+                      )}
+                    </>
+                  )}
 
-                  {/* Draggable Single Full-Color Clinic Logo Watermark */}
+                  {/* Optional Draggable Single Full-Color Clinic Logo Watermark */}
                   {wmEnabled && (
                     <div
                       onPointerDown={startWmDrag}
@@ -489,7 +688,7 @@ export function PhotoCropModal({
                         transform: 'translate(-50%, -50%)',
                         opacity: wmOpacity / 100,
                       }}
-                      className="absolute z-10 cursor-grab active:cursor-grabbing rounded-full ring-1 ring-dashed ring-[#DFC388]/70 hover:ring-[#DFC388] touch-none"
+                      className="absolute z-20 pointer-events-auto cursor-grab active:cursor-grabbing rounded-full ring-1 ring-dashed ring-[#DFC388]/75 hover:ring-[#DFC388] touch-none"
                     >
                       <img
                         src={CLINIC_WATERMARK_SRC}
@@ -500,142 +699,172 @@ export function PhotoCropModal({
                     </div>
                   )}
 
-                  {/* Corner resize handles */}
-                  <button
-                    type="button"
-                    aria-label="Resize top left"
-                    onPointerDown={(e) => startDrag('nw', e)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    className="absolute -top-2 -left-2 w-4 h-4 rounded-sm bg-[#DFC388] border border-[#0F2117] cursor-nwse-resize touch-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Resize top right"
-                    onPointerDown={(e) => startDrag('ne', e)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    className="absolute -top-2 -right-2 w-4 h-4 rounded-sm bg-[#DFC388] border border-[#0F2117] cursor-nesw-resize touch-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Resize bottom left"
-                    onPointerDown={(e) => startDrag('sw', e)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    className="absolute -bottom-2 -left-2 w-4 h-4 rounded-sm bg-[#DFC388] border border-[#0F2117] cursor-nesw-resize touch-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Resize bottom right"
-                    onPointerDown={(e) => startDrag('se', e)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    className="absolute -bottom-2 -right-2 w-4 h-4 rounded-sm bg-[#DFC388] border border-[#0F2117] cursor-nwse-resize touch-none"
-                  />
+                  {/* 8-handle framing controls (4 side bars + 4 corner L-brackets) */}
+                  {cropEnabled && (
+                    <>
+                      {/* Side edge bars (sideways & vertical cropping) */}
+                      <button
+                        type="button"
+                        aria-label="Crop from left edge"
+                        onPointerDown={(e) => startDrag('w', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-14 flex items-center justify-center cursor-ew-resize touch-none group z-10"
+                      >
+                        <span className="w-1.5 h-9 rounded-full bg-[#DFC388] border border-[#0F2117] shadow-sm group-hover:scale-110 transition-transform" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop from right edge"
+                        onPointerDown={(e) => startDrag('e', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-14 flex items-center justify-center cursor-ew-resize touch-none group z-10"
+                      >
+                        <span className="w-1.5 h-9 rounded-full bg-[#DFC388] border border-[#0F2117] shadow-sm group-hover:scale-110 transition-transform" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop from top edge"
+                        onPointerDown={(e) => startDrag('n', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -top-3 left-1/2 -translate-x-1/2 w-14 h-6 flex items-center justify-center cursor-ns-resize touch-none group z-10"
+                      >
+                        <span className="w-9 h-1.5 rounded-full bg-[#DFC388] border border-[#0F2117] shadow-sm group-hover:scale-110 transition-transform" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop from bottom edge"
+                        onPointerDown={(e) => startDrag('s', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-14 h-6 flex items-center justify-center cursor-ns-resize touch-none group z-10"
+                      >
+                        <span className="w-9 h-1.5 rounded-full bg-[#DFC388] border border-[#0F2117] shadow-sm group-hover:scale-110 transition-transform" />
+                      </button>
+
+                      {/* Corner L-bracket handles (diagonal cropping) */}
+                      <button
+                        type="button"
+                        aria-label="Crop top left corner"
+                        onPointerDown={(e) => startDrag('nw', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -top-2.5 -left-2.5 w-7 h-7 cursor-nwse-resize touch-none z-10 group"
+                      >
+                        <span className="block absolute top-1.5 left-1.5 w-4 h-4 border-t-[3.5px] border-l-[3.5px] border-[#DFC388] group-hover:border-[#F5E2B3]" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop top right corner"
+                        onPointerDown={(e) => startDrag('ne', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -top-2.5 -right-2.5 w-7 h-7 cursor-nesw-resize touch-none z-10 group"
+                      >
+                        <span className="block absolute top-1.5 right-1.5 w-4 h-4 border-t-[3.5px] border-r-[3.5px] border-[#DFC388] group-hover:border-[#F5E2B3]" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop bottom left corner"
+                        onPointerDown={(e) => startDrag('sw', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -bottom-2.5 -left-2.5 w-7 h-7 cursor-nesw-resize touch-none z-10 group"
+                      >
+                        <span className="block absolute bottom-1.5 left-1.5 w-4 h-4 border-b-[3.5px] border-l-[3.5px] border-[#DFC388] group-hover:border-[#F5E2B3]" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Crop bottom right corner"
+                        onPointerDown={(e) => startDrag('se', e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className="absolute -bottom-2.5 -right-2.5 w-7 h-7 cursor-nwse-resize touch-none z-10 group"
+                      >
+                        <span className="block absolute bottom-1.5 right-1.5 w-4 h-4 border-b-[3.5px] border-r-[3.5px] border-[#DFC388] group-hover:border-[#F5E2B3]" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Aspect Ratio + Rotate/Flip Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-[#C4D0C8] mr-1">Crop Ratio:</span>
-              {(['free', '4:3', '1:1', '3:4', '16:9'] as CropAspectOption[]).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setAspect(opt)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                    aspect === opt
-                      ? 'bg-[#DFC388] text-[#0F2117] font-semibold'
-                      : 'matte-forest-input border border-[#F5F1E8]/15 text-[#D5DDD7] hover:text-[#F5F1E8]'
-                  }`}
-                >
-                  {opt === 'free' ? 'Free' : opt}
-                </button>
-              ))}
+          {/* Optional Crop Controls */}
+          <div className="rounded-xl matte-forest p-3 border border-[#F5F1E8]/12 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5F1E8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cropEnabled}
+                  onChange={(e) => handleToggleCrop(e.target.checked)}
+                  className="accent-[#DFC388]"
+                />
+                <Crop className="w-3.5 h-3.5 text-[#DFC388]" />
+                <span>Crop &amp; Frame (optional)</span>
+              </label>
+
+              {cropEnabled && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCenterCrop}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-[11px] text-[#D5DDD7] hover:text-[#DFC388] hover:border-[#DFC388]/40"
+                    title="Center crop box"
+                  >
+                    <Move className="w-3 h-3" />
+                    <span>Center</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFullFrame}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-[11px] text-[#D5DDD7] hover:text-[#DFC388] hover:border-[#DFC388]/40"
+                    title="Expand crop to full image"
+                  >
+                    <Maximize2 className="w-3 h-3" />
+                    <span>Full Frame</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setRotation((r) => ((r + 270) % 360) as 0 | 90 | 180 | 270)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-xs text-[#D5DDD7] hover:text-[#F5F1E8]"
-                title="Rotate Left 90°"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Rotate L</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-xs text-[#D5DDD7] hover:text-[#F5F1E8]"
-                title="Rotate Right 90°"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Rotate R</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFlipH((f) => !f)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs ${
-                  flipH
-                    ? 'bg-[#DFC388]/20 border-[#DFC388]/50 text-[#DFC388]'
-                    : 'matte-forest-input border-[#F5F1E8]/15 text-[#D5DDD7] hover:text-[#F5F1E8]'
-                }`}
-                title="Flip Horizontally"
-              >
-                <FlipHorizontal2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Flip</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-2.5 py-1 rounded-md border border-[#F5F1E8]/15 text-xs text-[#C4D0C8] hover:text-[#F5F1E8]"
-              >
-                Reset
-              </button>
-            </div>
+            {cropEnabled && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] font-medium text-[#C4D0C8] mr-1">
+                  Ratio:
+                </span>
+                {(['free', '4:3', '1:1', '3:4', '16:9'] as CropAspectOption[]).map(
+                  (opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => handleSelectAspect(opt)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                        aspect === opt
+                          ? 'bg-[#DFC388] text-[#0F2117] font-semibold'
+                          : 'matte-forest-input border border-[#F5F1E8]/15 text-[#D5DDD7] hover:text-[#F5F1E8]'
+                      }`}
+                    >
+                      {opt === 'free' ? 'Free (Any Side)' : opt}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Brightness & Contrast Sliders */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl matte-forest p-3 border border-[#F5F1E8]/10">
-            <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
-              <span className="inline-flex items-center gap-1.5 shrink-0 w-24">
-                <SunMedium className="w-3.5 h-3.5 text-[#DFC388]" />
-                Brightness
-              </span>
-              <input
-                type="range"
-                min={70}
-                max={130}
-                value={brightness}
-                onChange={(e) => setBrightness(Number(e.target.value))}
-                className="flex-1 accent-[#DFC388]"
-              />
-              <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{brightness}%</span>
-            </label>
-            <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
-              <span className="shrink-0 w-20">Contrast</span>
-              <input
-                type="range"
-                min={70}
-                max={130}
-                value={contrast}
-                onChange={(e) => setContrast(Number(e.target.value))}
-                className="flex-1 accent-[#DFC388]"
-              />
-              <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{contrast}%</span>
-            </label>
-          </div>
-          {/* Clinic Logo Watermark Controls */}
-          <div className="rounded-xl matte-forest p-3 border border-[#DFC388]/25 space-y-3">
+          {/* Optional Clinic Logo Watermark Controls */}
+          <div className="rounded-xl matte-forest p-3 border border-[#F5F1E8]/12 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5F1E8] cursor-pointer">
                 <input
@@ -645,7 +874,7 @@ export function PhotoCropModal({
                   className="accent-[#DFC388]"
                 />
                 <Stamp className="w-3.5 h-3.5 text-[#DFC388]" />
-                <span>Clinic Logo Watermark (drag logo to move)</span>
+                <span>Clinic Logo Watermark (optional)</span>
               </label>
 
               {wmEnabled && (
@@ -673,9 +902,9 @@ export function PhotoCropModal({
             </div>
 
             {wmEnabled && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-0.5">
                 <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
-                  <span className="shrink-0 w-24">Logo Size</span>
+                  <span className="shrink-0 w-20">Logo Size</span>
                   <input
                     type="range"
                     min={10}
@@ -684,10 +913,12 @@ export function PhotoCropModal({
                     onChange={(e) => setWmSize(Number(e.target.value))}
                     className="flex-1 accent-[#DFC388]"
                   />
-                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{wmSize}%</span>
+                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">
+                    {wmSize}%
+                  </span>
                 </label>
                 <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
-                  <span className="shrink-0 w-20">Opacity</span>
+                  <span className="shrink-0 w-16">Opacity</span>
                   <input
                     type="range"
                     min={15}
@@ -696,24 +927,117 @@ export function PhotoCropModal({
                     onChange={(e) => setWmOpacity(Number(e.target.value))}
                     className="flex-1 accent-[#DFC388]"
                   />
-                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{wmOpacity}%</span>
+                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">
+                    {wmOpacity}%
+                  </span>
                 </label>
               </div>
             )}
           </div>
+
+          {/* Orientation & Light Adjustments */}
+          <div className="rounded-xl matte-forest p-3 border border-[#F5F1E8]/10 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRotation((r) => ((r + 270) % 360) as 0 | 90 | 180 | 270)
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-xs text-[#D5DDD7] hover:text-[#F5F1E8]"
+                  title="Rotate Left 90°"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Rotate L</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270)
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md matte-forest-input border border-[#F5F1E8]/15 text-xs text-[#D5DDD7] hover:text-[#F5F1E8]"
+                  title="Rotate Right 90°"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Rotate R</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlipH((f) => !f)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs ${
+                    flipH
+                      ? 'bg-[#DFC388]/20 border-[#DFC388]/50 text-[#DFC388]'
+                      : 'matte-forest-input border-[#F5F1E8]/15 text-[#D5DDD7] hover:text-[#F5F1E8]'
+                  }`}
+                  title="Flip Horizontally"
+                >
+                  <FlipHorizontal2 className="w-3.5 h-3.5" />
+                  <span>Flip</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2.5 py-1 rounded-md border border-[#F5F1E8]/15 text-xs text-[#C4D0C8] hover:text-[#F5F1E8]"
+              >
+                Reset All
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
+                <span className="inline-flex items-center gap-1.5 shrink-0 w-24">
+                  <SunMedium className="w-3.5 h-3.5 text-[#DFC388]" />
+                  Brightness
+                </span>
+                <input
+                  type="range"
+                  min={70}
+                  max={130}
+                  value={brightness}
+                  onChange={(e) => setBrightness(Number(e.target.value))}
+                  className="flex-1 accent-[#DFC388]"
+                />
+                <span className="w-10 text-right tabular-nums text-[#C4D0C8]">
+                  {brightness}%
+                </span>
+              </label>
+              <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
+                <span className="shrink-0 w-20">Contrast</span>
+                <input
+                  type="range"
+                  min={70}
+                  max={130}
+                  value={contrast}
+                  onChange={(e) => setContrast(Number(e.target.value))}
+                  className="flex-1 accent-[#DFC388]"
+                />
+                <span className="w-10 text-right tabular-nums text-[#C4D0C8]">
+                  {contrast}%
+                </span>
+              </label>
+            </div>
+          </div>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[#F5F1E8]/12 matte-forest flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] text-[#C4D0C8]">
-            Drag the corners to crop, and drag the clinic logo to place your watermark before posting.
-          </p>
-          <div className="flex items-center gap-2.5">
+        {/* Footer */}
+        <div className="px-4 sm:px-5 py-3 border-t border-[#F5F1E8]/12 matte-forest flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <p className="text-[11px] text-[#C4D0C8]">{helperText}</p>
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#D5DDD7] hover:text-[#F5F1E8]"
+              className="px-3.5 py-2 rounded-lg border border-[#F5F1E8]/20 text-xs font-medium text-[#D5DDD7] hover:text-[#F5F1E8]"
             >
               Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!loadedImg || applying}
+              onClick={() => onApply(imageSrc)}
+              className="px-3.5 py-2 rounded-lg border border-[#DFC388]/30 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] disabled:opacity-50"
+            >
+              Skip &amp; Use Original
             </button>
             <button
               type="button"
@@ -722,7 +1046,7 @@ export function PhotoCropModal({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] disabled:opacity-50"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>{applying ? 'Applying...' : 'Apply Crop & Edits'}</span>
+              <span>{applyLabel}</span>
             </button>
           </div>
         </div>
