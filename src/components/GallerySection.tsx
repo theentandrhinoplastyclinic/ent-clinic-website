@@ -16,6 +16,7 @@ import {
   GalleryTabId,
 } from '../data/clinicData';
 import {GalleryEditorialPlate} from './ClinicArtwork';
+import {ProtectedPhotoOverlay} from './MediaProtection';
 
 type GalleryFilter = 'all' | 'before-after' | GalleryTabId;
 type BeforeAfterViewMode = 'side-by-side' | 'slider' | 'before' | 'after';
@@ -316,43 +317,51 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                 >
                   <div
                     className={`relative w-full overflow-hidden bg-[#0E1B2A] ${
-                      isAlbumFolder ? 'aspect-[16/10]' : 'aspect-[4/3]'
+                      isAlbumFolder ? 'aspect-[16/10]' : 'aspect-[4/3] protected-media-stage'
                     }`}
                   >
                     {item.kind === 'before-after' &&
                     item.beforeImageUrl &&
                     item.afterImageUrl ? (
                       <div className="w-full h-full grid grid-cols-2 gap-[1px] bg-[#DFC388]/30">
-                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
+                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117] protected-media-stage">
                           <img
                             src={item.beforeImageUrl}
                             alt={`${item.title} — Before`}
                             referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                            draggable={false}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] protected-media"
                           />
-                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#0B1710]/85 text-[#F5F1E8] text-[10px] font-semibold tracking-[0.08em] uppercase">
+                          <ProtectedPhotoOverlay watermarked />
+                          <span className="absolute top-2.5 left-2.5 z-[3] px-2 py-0.5 rounded bg-[#0B1710]/85 text-[#F5F1E8] text-[10px] font-semibold tracking-[0.08em] uppercase">
                             Before
                           </span>
                         </div>
-                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117]">
+                        <div className="relative w-full h-full overflow-hidden bg-[#0F2117] protected-media-stage">
                           <img
                             src={item.afterImageUrl}
                             alt={`${item.title} — After`}
                             referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                            draggable={false}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] protected-media"
                           />
-                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/30 text-[#DFC388] text-[10px] font-semibold tracking-[0.08em] uppercase">
+                          <ProtectedPhotoOverlay watermarked />
+                          <span className="absolute top-2.5 right-2.5 z-[3] px-2 py-0.5 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/30 text-[#DFC388] text-[10px] font-semibold tracking-[0.08em] uppercase">
                             After
                           </span>
                         </div>
                       </div>
                     ) : item.kind === 'uploaded-photo' && item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
+                      <>
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          draggable={false}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] protected-media"
+                        />
+                        <ProtectedPhotoOverlay watermarked />
+                      </>
                     ) : item.kind === 'tiktok-video' ? (
                       <div className="relative w-full h-full matte-forest-deep flex flex-col items-center justify-center p-6 text-center">
                         <span className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-[#0B1710]/85 border border-[#DFC388]/40 text-[#DFC388] transition-transform duration-300 group-hover:scale-105">
@@ -540,36 +549,41 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
               activeItem.afterImageUrl ? (
               baViewMode === 'side-by-side' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[1px] bg-[#DFC388]/25">
-                  <div className="relative aspect-[4/3] w-full bg-[#09150E]">
+                  <div className="relative aspect-[4/3] w-full bg-[#09150E] protected-media-stage">
                     <img
                       src={activeItem.beforeImageUrl}
                       alt={`${activeItem.title} — Before`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      draggable={false}
+                      className="w-full h-full object-contain protected-media"
                     />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0F2117]/90 border border-[#F5F1E8]/20 text-[#F5F1E8] text-[11px] font-semibold tracking-[0.08em] uppercase">
+                    <ProtectedPhotoOverlay watermarked />
+                    <span className="absolute top-3 left-3 z-[3] px-2.5 py-1 rounded bg-[#0F2117]/90 border border-[#F5F1E8]/20 text-[#F5F1E8] text-[11px] font-semibold tracking-[0.08em] uppercase">
                       Before
                     </span>
                   </div>
-                  <div className="relative aspect-[4/3] w-full bg-[#09150E]">
+                  <div className="relative aspect-[4/3] w-full bg-[#09150E] protected-media-stage">
                     <img
                       src={activeItem.afterImageUrl}
                       alt={`${activeItem.title} — After`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      draggable={false}
+                      className="w-full h-full object-contain protected-media"
                     />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/40 text-[#DFC388] text-[11px] font-semibold tracking-[0.08em] uppercase">
+                    <ProtectedPhotoOverlay watermarked />
+                    <span className="absolute top-3 left-3 z-[3] px-2.5 py-1 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/40 text-[#DFC388] text-[11px] font-semibold tracking-[0.08em] uppercase">
                       After
                     </span>
                   </div>
                 </div>
               ) : baViewMode === 'slider' ? (
-                <div className="relative aspect-[16/10] w-full bg-[#09150E] select-none overflow-hidden">
+                <div className="relative aspect-[16/10] w-full bg-[#09150E] select-none overflow-hidden protected-media-stage">
                   <img
                     src={activeItem.afterImageUrl}
                     alt={`${activeItem.title} — After`}
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+                    draggable={false}
+                    className="absolute inset-0 w-full h-full object-contain pointer-events-none protected-media"
                   />
                   <div
                     className="absolute inset-0 overflow-hidden pointer-events-none"
@@ -579,21 +593,23 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                       src={activeItem.beforeImageUrl}
                       alt={`${activeItem.title} — Before`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      draggable={false}
+                      className="w-full h-full object-contain protected-media"
                     />
                   </div>
+                  <ProtectedPhotoOverlay watermarked />
                   <div
-                    className="absolute inset-y-0 w-0.5 bg-[#DFC388] pointer-events-none"
+                    className="absolute inset-y-0 z-[3] w-0.5 bg-[#DFC388] pointer-events-none"
                     style={{left: `${sliderPercent}%`}}
                   >
                     <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-md bg-[#0F2117] border border-[#DFC388] flex items-center justify-center text-[#DFC388]">
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#0F2117]/90 border border-[#F5F1E8]/20 text-[#F5F1E8] text-[11px] font-semibold tracking-[0.08em] uppercase pointer-events-none">
+                  <span className="absolute top-3 left-3 z-[3] px-2.5 py-1 rounded bg-[#0F2117]/90 border border-[#F5F1E8]/20 text-[#F5F1E8] text-[11px] font-semibold tracking-[0.08em] uppercase pointer-events-none">
                     Before
                   </span>
-                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/40 text-[#DFC388] text-[11px] font-semibold tracking-[0.08em] uppercase pointer-events-none">
+                  <span className="absolute top-3 right-3 z-[3] px-2.5 py-1 rounded bg-[#1D3A2A]/95 border border-[#DFC388]/40 text-[#DFC388] text-[11px] font-semibold tracking-[0.08em] uppercase pointer-events-none">
                     After
                   </span>
                   <input
@@ -603,11 +619,11 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                     value={sliderPercent}
                     onChange={(e) => setSliderPercent(Number(e.target.value))}
                     aria-label="Compare Before and After photographs"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
+                    className="absolute inset-0 z-[4] w-full h-full opacity-0 cursor-ew-resize"
                   />
                 </div>
               ) : (
-                <div className="relative aspect-[16/10] w-full bg-[#09150E]">
+                <div className="relative aspect-[16/10] w-full bg-[#09150E] protected-media-stage">
                   <img
                     src={
                       baViewMode === 'before'
@@ -616,10 +632,12 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                     }
                     alt={`${activeItem.title} — ${baViewMode === 'before' ? 'Before' : 'After'}`}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain"
+                    draggable={false}
+                    className="w-full h-full object-contain protected-media"
                   />
+                  <ProtectedPhotoOverlay watermarked />
                   <span
-                    className={`absolute top-3 left-3 px-2.5 py-1 rounded text-[11px] font-semibold tracking-[0.08em] uppercase ${
+                    className={`absolute top-3 left-3 z-[3] px-2.5 py-1 rounded text-[11px] font-semibold tracking-[0.08em] uppercase ${
                       baViewMode === 'before'
                         ? 'bg-[#0F2117]/90 border border-[#F5F1E8]/20 text-[#F5F1E8]'
                         : 'bg-[#1D3A2A]/95 border border-[#DFC388]/40 text-[#DFC388]'
@@ -630,13 +648,15 @@ export function GallerySection({config}: {config: ClinicSiteConfig}) {
                 </div>
               )
             ) : activeItem.kind === 'uploaded-photo' && activeItem.imageUrl ? (
-              <div className="aspect-[16/10] w-full bg-[#09150E]">
+              <div className="relative aspect-[16/10] w-full bg-[#09150E] protected-media-stage">
                 <img
                   src={activeItem.imageUrl}
                   alt={activeItem.title}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
+                  draggable={false}
+                  className="w-full h-full object-contain protected-media"
                 />
+                <ProtectedPhotoOverlay watermarked />
               </div>
             ) : (
               <div className="aspect-[16/10] w-full bg-[#0F2117]">

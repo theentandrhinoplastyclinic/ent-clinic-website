@@ -14,6 +14,10 @@ import {ContactAndMapSection} from './components/ContactAndMapSection';
 import {GallerySection} from './components/GallerySection';
 import {HeaderHero} from './components/HeaderHero';
 import {
+  MediaProtectionNotice,
+  useMediaProtection,
+} from './components/MediaProtection';
+import {
   ClinicSiteConfig,
   DEFAULT_CLINIC_CONFIG,
   GalleryEntry,
@@ -60,6 +64,12 @@ export default function App() {
     'profile' | 'services' | 'photographs' | 'videos' | 'announcements' | 'contact'
   >(() => (window.location.hash === '#admin-contact' ? 'contact' : 'profile'));
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+
+  const {
+    notice: protectionNotice,
+    curtainActive: screenshotCurtainActive,
+    dismissNotice: dismissProtectionNotice,
+  } = useMediaProtection(!adminOpen);
 
   const debounceTimerRef = useRef<number | null>(null);
   const latestConfigRef = useRef<ClinicSiteConfig>(config);
@@ -489,7 +499,18 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col matte-forest text-[#F5F1E8]">
+    <div
+      className={`min-h-screen flex flex-col matte-forest text-[#F5F1E8] ${
+        screenshotCurtainActive ? 'screenshot-curtain-active' : ''
+      }`}
+    >
+      <div className="print-protection-notice">
+        Photographs on Dr Bikash Gurung ENT &amp; Rhinoplasty Clinic are protected and cannot be printed or exported.
+      </div>
+      <MediaProtectionNotice
+        notice={protectionNotice}
+        onDismiss={dismissProtectionNotice}
+      />
       {gmpQuotaExceeded && (
         <div className="bg-amber-950/90 border-b border-amber-500/30 text-amber-100 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50">
           <span>

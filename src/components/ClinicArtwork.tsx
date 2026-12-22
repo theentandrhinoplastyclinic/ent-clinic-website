@@ -565,13 +565,14 @@ export function GalleryEditorialPlate({
       return (
         <div
           key={idx}
-          className={`relative overflow-hidden rounded-[4px] bg-[#0F2117] border border-[#DFC388]/15 ${extraClass}`}
+          className={`relative overflow-hidden rounded-[4px] bg-[#0F2117] border border-[#DFC388]/15 protected-media-stage ${extraClass}`}
         >
           <img
             src={tile.src}
             alt={tile.alt}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+            draggable={false}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04] protected-media"
           />
           {tile.badge && (
             <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#0B1710]/85 border border-[#DFC388]/25 text-[#DFC388] text-[9px] font-semibold tracking-[0.06em] uppercase">

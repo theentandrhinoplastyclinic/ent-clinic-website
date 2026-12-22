@@ -12,6 +12,7 @@ import {
 import {ClinicSiteConfig} from '../data/clinicData';
 import {matchPhotoBackgroundToPage} from '../utils/matchPhotoBackground';
 import {ClinicCrest} from './ClinicArtwork';
+import {ProtectedPhotoOverlay} from './MediaProtection';
 
 interface HeaderHeroProps {
   config: ClinicSiteConfig;
@@ -213,19 +214,21 @@ export function HeaderHero({
               )}
 
               {config.doctorPhotoUrl ? (
-                <div className="group relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-transparent border-none">
+                <div className="group relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-transparent border-none protected-media-stage">
                   <img
                     src={config.doctorPhotoUrl}
                     alt={`${config.surgeonName} — ${config.contact.clinicName}`}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top bg-transparent border-none"
+                    draggable={false}
+                    className="w-full h-full object-cover object-top bg-transparent border-none protected-media"
                   />
+                  <ProtectedPhotoOverlay />
                   {canEditPhoto && (
                     <button
                       type="button"
                       disabled={matchingPhoto || syncingPhoto}
                       onClick={() => fileInputRef.current?.click()}
-                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142A1E]/90 border border-[#DFC388]/40 text-xs font-medium text-[#F5F1E8] hover:text-white hover:border-[#DFC388] opacity-85 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity whitespace-nowrap shrink-0 disabled:opacity-100"
+                      className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142A1E]/90 border border-[#DFC388]/40 text-xs font-medium text-[#F5F1E8] hover:text-white hover:border-[#DFC388] opacity-85 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity whitespace-nowrap shrink-0 disabled:opacity-100"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>

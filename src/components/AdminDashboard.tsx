@@ -275,6 +275,12 @@ export function AdminDashboard({
         if (derivedTitle) setPhotoTitle(derivedTitle);
       }
       setGalleryFeedback(null);
+      setCropModalState({
+        target: 'single',
+        imageSrc: dataUrl,
+        title: 'Crop & Watermark Photograph',
+        defaultAspect: '4:3',
+      });
     } catch {
       setGalleryFeedback({
         type: 'error',
@@ -347,6 +353,15 @@ export function AdminDashboard({
         setAfterImageUrl(dataUrl);
       }
       setGalleryFeedback(null);
+      setCropModalState({
+        target: side,
+        imageSrc: dataUrl,
+        title:
+          side === 'before'
+            ? 'Crop & Watermark Before Photograph'
+            : 'Crop & Watermark After Photograph',
+        defaultAspect: '4:3',
+      });
     } catch {
       setGalleryFeedback({
         type: 'error',
@@ -1595,14 +1610,14 @@ export function AdminDashboard({
                             setCropModalState({
                               target: 'before',
                               imageSrc: beforeImageUrl,
-                              title: 'Crop & Edit Before Photograph',
+                              title: 'Crop & Watermark Before Photograph',
                               defaultAspect: '4:3',
                             })
                           }
                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
                         >
                           <Crop className="w-3.5 h-3.5" />
-                          <span>Crop / Edit</span>
+                          <span>Crop / Watermark</span>
                         </button>
                       )}
                     </div>
@@ -1659,14 +1674,14 @@ export function AdminDashboard({
                             setCropModalState({
                               target: 'after',
                               imageSrc: afterImageUrl,
-                              title: 'Crop & Edit After Photograph',
+                              title: 'Crop & Watermark After Photograph',
                               defaultAspect: '4:3',
                             })
                           }
                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
                         >
                           <Crop className="w-3.5 h-3.5" />
-                          <span>Crop / Edit</span>
+                          <span>Crop / Watermark</span>
                         </button>
                       )}
                     </div>
@@ -1726,14 +1741,14 @@ export function AdminDashboard({
                           setCropModalState({
                             target: 'single',
                             imageSrc: singleImageUrl,
-                            title: 'Crop & Edit Photograph',
+                            title: 'Crop & Watermark Photograph',
                             defaultAspect: '4:3',
                           })
                         }
                         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DFC388]/40 bg-[#DFC388]/10 text-[#DFC388] text-xs font-semibold hover:bg-[#DFC388]/20 shrink-0"
                       >
                         <Crop className="w-3.5 h-3.5" />
-                        <span>Crop / Edit</span>
+                        <span>Crop / Watermark</span>
                       </button>
                     )}
                   </div>
@@ -2305,6 +2320,7 @@ export function AdminDashboard({
           imageSrc={cropModalState.imageSrc}
           title={cropModalState.title}
           defaultAspect={cropModalState.defaultAspect}
+          defaultWatermarkEnabled={cropModalState.target !== 'portrait'}
           onCancel={() => setCropModalState(null)}
           onApply={(editedDataUrl) => {
             const target = cropModalState.target;

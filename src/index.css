@@ -89,6 +89,52 @@
   .matte-blue-input {
     background-color: #0E1B29;
   }
+
+  .protected-media {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  .protected-media-stage {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .protected-watermark {
+    pointer-events: none;
+  }
+
+  .screenshot-curtain-active .protected-media,
+  .screenshot-curtain-active .protected-media-stage img {
+    filter: blur(28px) brightness(0.35);
+    transition: filter 120ms ease;
+  }
+}
+
+.print-protection-notice {
+  display: none;
+}
+
+@media print {
+  img,
+  .protected-media,
+  .protected-media-stage,
+  [data-protected-media="true"] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .print-protection-notice {
+    display: block !important;
+    padding: 2rem;
+    text-align: center;
+    color: #142A1E;
+    font-family: Georgia, serif;
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

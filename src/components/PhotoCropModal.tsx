@@ -5,9 +5,12 @@ import {
   FlipHorizontal2,
   RotateCcw,
   RotateCw,
+  Stamp,
   SunMedium,
   X,
 } from 'lucide-react';
+
+const CLINIC_WATERMARK_SRC = '/assets/clinic-logo-watermark.png';
 
 export type CropAspectOption = 'free' | '4:3' | '1:1' | '3:4' | '16:9';
 
@@ -36,25 +39,33 @@ export function PhotoCropModal({
   imageSrc,
   title = 'Edit & Crop Photograph',
   defaultAspect = 'free',
+  defaultWatermarkEnabled = true,
   onCancel,
   onApply,
 }: {
   imageSrc: string;
   title?: string;
   defaultAspect?: CropAspectOption;
+  defaultWatermarkEnabled?: boolean;
   onCancel: () => void;
   onApply: (editedDataUrl: string) => void;
 }) {
   const [loadedImg, setLoadedImg] = useState<HTMLImageElement | null>(null);
+  const [wmImg, setWmImg] = useState<HTMLImageElement | null>(null);
   const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
   const [flipH, setFlipH] = useState(false);
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
   const [aspect, setAspect] = useState<CropAspectOption>(defaultAspect);
   const [crop, setCrop] = useState<CropRect>({x: 0.05, y: 0.05, w: 0.9, h: 0.9});
+  const [wmEnabled, setWmEnabled] = useState<boolean>(defaultWatermarkEnabled);
+  const [wmPos, setWmPos] = useState<{x: number; y: number}>({x: 0.84, y: 0.8});
+  const [wmSize, setWmSize] = useState<number>(24);
+  const [wmOpacity, setWmOpacity] = useState<number>(85);
   const [applying, setApplying] = useState(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cropBoxRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
     mode: DragMode;
     startClientX: number;
@@ -62,6 +73,13 @@ export function PhotoCropModal({
     startCrop: CropRect;
     boundsW: number;
     boundsH: number;
+  } | null>(null);
+  const wmDragRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startPos: {x: number; y: number};
+    boxW: number;
+    boxH: number;
   } | null>(null);
 
   useEffect(() => {
@@ -76,6 +94,18 @@ export function PhotoCropModal({
       active = false;
     };
   }, [imageSrc]);
+
+  useEffect(() => {
+    let active = true;
+    const logo = new Image();
+    logo.onload = () => {
+      if (active) setWmImg(logo);
+    };
+    logo.src = CLINIC_WATERMARK_SRC;
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getTransformedDims = useCallback(() => {
     if (!loadedImg) return {w: 400, h: 300};
@@ -257,6 +287,46 @@ export function PhotoCropModal({
     }
   };
 
+  const startWmDrag = (e: React.PointerEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const box = cropBoxRef.current;
+    if (!box) return;
+    const rect = box.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    wmDragRef.current = {
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPos: {...wmPos},
+      boxW: rect.width,
+      boxH: rect.height,
+    };
+  };
+
+  const handleWmPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = wmDragRef.current;
+    if (!drag) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const dx = (e.clientX - drag.startClientX) / drag.boxW;
+    const dy = (e.clientY - drag.startClientY) / drag.boxH;
+    setWmPos({
+      x: clamp(drag.startPos.x + dx, 0.04, 0.96),
+      y: clamp(drag.startPos.y + dy, 0.04, 0.96),
+    });
+  };
+
+  const endWmDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (wmDragRef.current) {
+      wmDragRef.current = null;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    }
+  };
+
   const handleReset = () => {
     setRotation(0);
     setFlipH(false);
@@ -264,6 +334,10 @@ export function PhotoCropModal({
     setContrast(100);
     setAspect(defaultAspect);
     setCrop(snapCropToAspect(defaultAspect, {x: 0.05, y: 0.05, w: 0.9, h: 0.9}));
+    setWmEnabled(defaultWatermarkEnabled);
+    setWmPos({x: 0.84, y: 0.8});
+    setWmSize(24);
+    setWmOpacity(85);
   };
 
   const handleApplyCrop = () => {
@@ -305,6 +379,18 @@ export function PhotoCropModal({
       if (!outCtx) return;
 
       outCtx.drawImage(workCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+
+      if (wmEnabled && wmImg) {
+        const wmW = outW * (wmSize / 100);
+        const wmH = wmW * (wmImg.naturalHeight / Math.max(1, wmImg.naturalWidth));
+        const cx = wmPos.x * outW;
+        const cy = wmPos.y * outH;
+        outCtx.save();
+        outCtx.globalAlpha = wmOpacity / 100;
+        outCtx.drawImage(wmImg, cx - wmW / 2, cy - wmH / 2, wmW, wmH);
+        outCtx.restore();
+      }
+
       const webp = outCanvas.toDataURL('image/webp', 0.92);
       const resultUrl = webp.startsWith('data:image/webp')
         ? webp
@@ -369,6 +455,7 @@ export function PhotoCropModal({
 
                 {/* Draggable Crop Box */}
                 <div
+                  ref={cropBoxRef}
                   onPointerDown={(e) => startDrag('move', e)}
                   onPointerMove={handlePointerMove}
                   onPointerUp={endDrag}
@@ -386,6 +473,32 @@ export function PhotoCropModal({
                   <div className="absolute inset-x-0 top-2/3 h-px bg-[#F5F1E8]/25 pointer-events-none" />
                   <div className="absolute inset-y-0 left-1/3 w-px bg-[#F5F1E8]/25 pointer-events-none" />
                   <div className="absolute inset-y-0 left-2/3 w-px bg-[#F5F1E8]/25 pointer-events-none" />
+
+                  {/* Draggable Single Full-Color Clinic Logo Watermark */}
+                  {wmEnabled && (
+                    <div
+                      onPointerDown={startWmDrag}
+                      onPointerMove={handleWmPointerMove}
+                      onPointerUp={endWmDrag}
+                      onPointerCancel={endWmDrag}
+                      title="Drag logo to reposition watermark"
+                      style={{
+                        left: `${wmPos.x * 100}%`,
+                        top: `${wmPos.y * 100}%`,
+                        width: `${wmSize}%`,
+                        transform: 'translate(-50%, -50%)',
+                        opacity: wmOpacity / 100,
+                      }}
+                      className="absolute z-10 cursor-grab active:cursor-grabbing rounded-full ring-1 ring-dashed ring-[#DFC388]/70 hover:ring-[#DFC388] touch-none"
+                    >
+                      <img
+                        src={CLINIC_WATERMARK_SRC}
+                        alt="Clinic watermark logo"
+                        draggable={false}
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
 
                   {/* Corner resize handles */}
                   <button
@@ -521,11 +634,78 @@ export function PhotoCropModal({
               <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{contrast}%</span>
             </label>
           </div>
+          {/* Clinic Logo Watermark Controls */}
+          <div className="rounded-xl matte-forest p-3 border border-[#DFC388]/25 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5F1E8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wmEnabled}
+                  onChange={(e) => setWmEnabled(e.target.checked)}
+                  className="accent-[#DFC388]"
+                />
+                <Stamp className="w-3.5 h-3.5 text-[#DFC388]" />
+                <span>Clinic Logo Watermark (drag logo to move)</span>
+              </label>
+
+              {wmEnabled && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      {label: 'TL', x: 0.16, y: 0.2},
+                      {label: 'TR', x: 0.84, y: 0.2},
+                      {label: 'Center', x: 0.5, y: 0.5},
+                      {label: 'BL', x: 0.16, y: 0.8},
+                      {label: 'BR', x: 0.84, y: 0.8},
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setWmPos({x: preset.x, y: preset.y})}
+                      className="px-2 py-0.5 rounded matte-forest-input border border-[#F5F1E8]/15 text-[11px] text-[#D5DDD7] hover:text-[#DFC388] hover:border-[#DFC388]/40"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {wmEnabled && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
+                  <span className="shrink-0 w-24">Logo Size</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={65}
+                    value={wmSize}
+                    onChange={(e) => setWmSize(Number(e.target.value))}
+                    className="flex-1 accent-[#DFC388]"
+                  />
+                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{wmSize}%</span>
+                </label>
+                <label className="flex items-center gap-3 text-xs text-[#D5DDD7]">
+                  <span className="shrink-0 w-20">Opacity</span>
+                  <input
+                    type="range"
+                    min={15}
+                    max={100}
+                    value={wmOpacity}
+                    onChange={(e) => setWmOpacity(Number(e.target.value))}
+                    className="flex-1 accent-[#DFC388]"
+                  />
+                  <span className="w-10 text-right tabular-nums text-[#C4D0C8]">{wmOpacity}%</span>
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="px-5 py-3.5 border-t border-[#F5F1E8]/12 matte-forest flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] text-[#C4D0C8]">
-            Drag the frame or corners to crop before posting.
+            Drag the corners to crop, and drag the clinic logo to place your watermark before posting.
           </p>
           <div className="flex items-center gap-2.5">
             <button
