@@ -40,10 +40,16 @@ import {
 import {lockOwnerSession, unlockOwnerSession} from './utils/adminAuth';
 import {matchPhotoBackgroundToPage} from './utils/matchPhotoBackground';
 
+function getNormalizedAdminTab(): 'profile' | 'contact' | null {
+  const hash = window.location.hash.trim().toLowerCase().replace(/\/+$/, '');
+  if (hash === '#admin') return 'profile';
+  if (hash === '#admin-contact') return 'contact';
+  if (new URLSearchParams(window.location.search).has('admin')) return 'profile';
+  return null;
+}
+
 function isAdminRouteRequested(): boolean {
-  const hash = window.location.hash;
-  if (hash === '#admin' || hash === '#admin-contact') return true;
-  return new URLSearchParams(window.location.search).has('admin');
+  return getNormalizedAdminTab() !== null;
 }
 
 export default function App() {
@@ -153,12 +159,9 @@ export default function App() {
       setGmpQuotaExceeded(true);
     };
     const handleHashChange = () => {
-      if (window.location.hash === '#admin') {
-        setAdminInitialTab('profile');
-        setAdminUnlocked(false);
-        setAdminOpen(true);
-      } else if (window.location.hash === '#admin-contact') {
-        setAdminInitialTab('contact');
+      const requestedTab = getNormalizedAdminTab();
+      if (requestedTab) {
+        setAdminInitialTab(requestedTab);
         setAdminUnlocked(false);
         setAdminOpen(true);
       }
@@ -471,12 +474,10 @@ export default function App() {
           clinicName={config.contact.clinicName}
           checkingAuth={!authReady}
           initialError={authScreenError}
-          onUnlock={(viaGoogle) => {
-            if (viaGoogle) {
-              unlockOwnerSession();
-              setIsCloudAdmin(true);
-              setAdminUnlocked(true);
-            }
+          onUnlock={() => {
+            unlockOwnerSession();
+            setIsCloudAdmin(true);
+            setAdminUnlocked(true);
           }}
           onCancel={handleCloseAdmin}
         />
@@ -550,7 +551,7 @@ export default function App() {
 
       <HeaderHero
         config={config}
-        canEditPhoto={isCloudAdmin}
+        canEditPhoto={isCloudAdmin && adminUnlocked}
         syncingPhoto={syncingPortrait}
         onDoctorPhotoChange={(url) => {
           void handleUploadDoctorPortrait(url, Boolean(url)).catch(() => {
@@ -565,7 +566,7 @@ export default function App() {
         <ContactAndMapSection
           config={config}
           onConfigureWhatsapp={
-            isCloudAdmin
+            isCloudAdmin && adminUnlocked
               ? () => {
                   setAdminInitialTab('contact');
                   setAdminUnlocked(false);

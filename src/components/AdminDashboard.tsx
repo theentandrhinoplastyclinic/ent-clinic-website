@@ -1,11 +1,5 @@
 import React, {useRef, useState} from 'react';
 import {
-  EmailAuthProvider,
-  linkWithCredential,
-  sendPasswordResetEmail,
-  updatePassword,
-} from 'firebase/auth';
-import {
   ArrowLeft,
   Check,
   Cloud,
@@ -13,7 +7,6 @@ import {
   Download,
   Globe,
   Lock,
-  Mail,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -31,7 +24,7 @@ import {
   parseClinicMasterBackup,
   serializeClinicMasterBackup,
 } from '../data/clinicData';
-import {OWNER_ADMIN_EMAIL, auth} from '../firebase';
+import {OWNER_ADMIN_EMAIL} from '../firebase';
 import {matchPhotoBackgroundToPage} from '../utils/matchPhotoBackground';
 import {CropAspectOption, PhotoCropModal} from './PhotoCropModal';
 
@@ -144,12 +137,6 @@ export function AdminDashboard({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
-  const [newPasscode, setNewPasscode] = useState('');
-  const [confirmPasscode, setConfirmPasscode] = useState('');
-  const [passcodeError, setPasscodeError] = useState<string | null>(null);
-  const [passcodeSuccess, setPasscodeSuccess] = useState<string | null>(null);
-  const [savingPasscode, setSavingPasscode] = useState(false);
-  const [sendingResetEmail, setSendingResetEmail] = useState(false);
 
   const doctorPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const galleryPhotoInputRef = useRef<HTMLInputElement | null>(null);
@@ -1100,156 +1087,29 @@ export function AdminDashboard({
                 )}
               </div>
 
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const nextTrimmed = newPasscode.trim();
-                  if (nextTrimmed.length < 6) {
-                    setPasscodeError('Password must be at least 6 characters.');
-                    return;
-                  }
-                  if (nextTrimmed !== confirmPasscode.trim()) {
-                    setPasscodeError('Passwords do not match.');
-                    return;
-                  }
-                  const user = auth.currentUser;
-                  if (!user || !user.email) {
-                    setPasscodeError('Please sign in first to set or update your password.');
-                    return;
-                  }
-                  setPasscodeError(null);
-                  setPasscodeSuccess(null);
-                  setSavingPasscode(true);
-                  try {
-                    const alreadyHasPassword = user.providerData.some(
-                      (p) => p.providerId === 'password'
-                    );
-                    if (alreadyHasPassword) {
-                      await updatePassword(user, nextTrimmed);
-                    } else {
-                      const cred = EmailAuthProvider.credential(user.email, nextTrimmed);
-                      await linkWithCredential(user, cred);
-                    }
-                    setNewPasscode('');
-                    setConfirmPasscode('');
-                    const okMsg = alreadyHasPassword
-                      ? 'Admin password updated across all your devices.'
-                      : 'Admin password created! You will now be asked for it every time you open #admin.';
-                    setPasscodeSuccess(okMsg);
-                    flashSaved(okMsg);
-                  } catch (err) {
-                    const code = (err as {code?: string})?.code;
-                    if (code === 'auth/requires-recent-login') {
-                      setPasscodeError(
-                        'For security, please click "Send Reset Link to Email" below or sign in again before changing your password.'
-                      );
-                    } else if (code === 'auth/operation-not-allowed') {
-                      setPasscodeError(
-                        'Enable Email/Password sign-in in Firebase Console → Authentication → Sign-in method first.'
-                      );
-                    } else if (code === 'auth/weak-password') {
-                      setPasscodeError('Please choose a stronger password (at least 6 characters).');
-                    } else {
-                      setPasscodeError(
-                        err instanceof Error ? err.message : 'Unable to update password.'
-                      );
-                    }
-                  } finally {
-                    setSavingPasscode(false);
-                  }
-                }}
-                className="rounded-2xl matte-forest-card border border-[#DFC388]/20 p-6 space-y-3.5"
-              >
+              <div className="rounded-2xl matte-forest-card border border-[#DFC388]/20 p-6 space-y-3.5">
                 <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#DFC388]" />
+                  <Globe className="w-4 h-4 text-[#DFC388]" />
                   <h2 className="font-serif text-xl font-semibold">
-                    Admin Password
+                    Owner Access (Google Sign-In)
                   </h2>
                 </div>
                 <p className="text-xs text-[#C4D0C8] leading-relaxed">
-                  You will be asked for this password every time you open <span className="text-[#DFC388]">#admin</span> on any device. Reset links are sent to <span className="text-[#DFC388] break-all">{OWNER_ADMIN_EMAIL}</span>.
+                  Admin access is protected by Google Sign-In. Every time you open{' '}
+                  <span className="text-[#DFC388]">#admin</span>, you will be asked to verify with{' '}
+                  <span className="text-[#DFC388] break-all">{OWNER_ADMIN_EMAIL}</span>.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={newPasscode}
-                    onChange={(e) => {
-                      setNewPasscode(e.target.value);
-                      if (passcodeError) setPasscodeError(null);
-                      if (passcodeSuccess) setPasscodeSuccess(null);
-                    }}
-                    placeholder="New password (min 6 chars)"
-                    className="w-full px-3.5 py-2 rounded-lg matte-forest-input border border-[#F5F1E8]/20 text-xs text-[#F5F1E8] placeholder:text-[#96A89E]"
-                  />
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPasscode}
-                    onChange={(e) => {
-                      setConfirmPasscode(e.target.value);
-                      if (passcodeError) setPasscodeError(null);
-                      if (passcodeSuccess) setPasscodeSuccess(null);
-                    }}
-                    placeholder="Confirm new password"
-                    className="w-full px-3.5 py-2 rounded-lg matte-forest-input border border-[#F5F1E8]/20 text-xs text-[#F5F1E8] placeholder:text-[#96A89E]"
-                  />
-                </div>
-                {passcodeError && (
-                  <p className="text-xs text-amber-300" role="alert">
-                    {passcodeError}
-                  </p>
-                )}
-                {passcodeSuccess && (
-                  <p className="text-xs text-[#DFC388]" role="status">
-                    {passcodeSuccess}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="submit"
-                    disabled={savingPasscode}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DFC388] text-[#0F2117] text-xs font-semibold hover:bg-[#EBD29D] disabled:opacity-50"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>{savingPasscode ? 'Saving...' : 'Save Admin Password'}</span>
-                  </button>
+                {onLockSession && (
                   <button
                     type="button"
-                    disabled={sendingResetEmail}
-                    onClick={async () => {
-                      setPasscodeError(null);
-                      setPasscodeSuccess(null);
-                      setSendingResetEmail(true);
-                      try {
-                        await sendPasswordResetEmail(auth, OWNER_ADMIN_EMAIL);
-                        setPasscodeSuccess(
-                          `Reset link sent to ${OWNER_ADMIN_EMAIL}. Check your inbox and spam folder.`
-                        );
-                      } catch (err) {
-                        const code = (err as {code?: string})?.code;
-                        setPasscodeError(
-                          code === 'auth/operation-not-allowed'
-                            ? 'Enable Email/Password sign-in in Firebase Console → Authentication → Sign-in method first.'
-                            : err instanceof Error
-                            ? err.message
-                            : 'Unable to send reset link.'
-                        );
-                      } finally {
-                        setSendingResetEmail(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DFC388]/35 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] disabled:opacity-50"
+                    onClick={onLockSession}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#DFC388]/35 text-xs font-medium text-[#DFC388] hover:bg-[#1D3A2A] transition-colors"
                   >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>
-                      {sendingResetEmail
-                        ? 'Sending...'
-                        : 'Send Reset Link to Email'}
-                    </span>
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Lock &amp; Sign Out</span>
                   </button>
-                </div>
-              </form>
+                )}
+              </div>
             </div>
           </div>
         )}
